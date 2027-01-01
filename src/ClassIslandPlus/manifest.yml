@@ -1,0 +1,11 @@
+# nonk8s
+id: classislandplus
+name: ClassIsland+
+description: 为 ClassIsland 提供侧边栏管理等增强功能。
+entranceAssembly: "ClassIslandPlus.dll"
+url: https://example.invalid/ClassIslandPlus
+version: 0.1.0.0
+apiVersion: 2.1.0.0
+author: ClassIsland+ contributors
+readme: README.md
+icon: icon.png

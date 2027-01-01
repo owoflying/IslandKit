@@ -1,0 +1,73 @@
+<ci:SettingsPageBase
+    x:Class="ClassIslandPlus.Sidebar.SidebarSettingsPage"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ci="http://classisland.tech/schemas/xaml/core"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    d:DesignHeight="600"
+    d:DesignWidth="800">
+    <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="16">
+        <StackPanel Grid.Row="0" Spacing="8">
+            <TextBlock Text="侧边栏管理" FontSize="24" FontWeight="Medium" />
+            <TextBlock TextWrapping="Wrap" Opacity="0.8"
+                       Text="隐藏不需要的设置侧边栏页面。被隐藏的页面不会被卸载，仍可通过 URI 或内部链接访问；本插件的管理入口始终保留在侧边栏中。" />
+            <TextBlock Text="{Binding SummaryText}" Opacity="0.8" />
+        </StackPanel>
+
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" Margin="0,16,0,8">
+            <TextBox Grid.Column="0"
+                     Watermark="搜索页面名称、ID 或分组…"
+                     Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <Button Grid.Column="1" Content="重新读取" Margin="8,0,0,0" Click="ReloadButton_OnClick" />
+            <Button Grid.Column="2" Content="恢复全部显示" Margin="8,0,0,0" Click="ResetButton_OnClick" />
+        </Grid>
+
+        <TextBlock Grid.Row="2"
+                   Text="{Binding StatusMessage}"
+                   Foreground="{DynamicResource SystemFillColorSuccessBrush}"
+                   Margin="0,0,0,8"
+                   IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+        <Border Grid.Row="3" CornerRadius="8" BorderThickness="1"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+            <Panel>
+                <ListBox ItemsSource="{Binding FilteredItems}"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         Padding="4">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid ColumnDefinitions="*,Auto" Margin="8,4">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="Medium" />
+                                    <TextBlock Opacity="0.65" FontSize="12">
+                                        <Run Text="{Binding Id}" />
+                                        <Run Text="  ·  " />
+                                        <Run Text="{Binding GroupDisplay}" />
+                                        <Run Text="  ·  " />
+                                        <Run Text="{Binding StatusText}" />
+                                    </TextBlock>
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1"
+                                              IsChecked="{Binding IsHidden, Mode=TwoWay}"
+                                              IsEnabled="{Binding IsToggleEnabled}"
+                                              OnContent="隐藏"
+                                              OffContent="显示"
+                                              VerticalAlignment="Center"
+                                              ToolTip.Tip="{Binding ProtectionHint}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock Text="{Binding EmptyText}"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Opacity="0.7"
+                           IsVisible="{Binding IsEmpty}" />
+            </Panel>
+        </Border>
+    </Grid>
+</ci:SettingsPageBase>
