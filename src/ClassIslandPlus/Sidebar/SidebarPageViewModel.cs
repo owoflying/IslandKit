@@ -142,7 +142,7 @@ public sealed class SidebarPageViewModel : INotifyPropertyChanged
 
     private void BuildGroups()
     {
-        // 本插件的管理页固定归入【通用】分组，即使它本身没有分组。
+        // 只有本插件的管理入口固定归入【通用】分组；其它页面按注册时的真实分组展示。
         Dictionary<string, (string Name, List<SidebarItemViewModel> Items)> map = new(StringComparer.Ordinal);
         List<string> groupOrder = [];
         List<SidebarItemViewModel> ungrouped = [];
@@ -150,7 +150,7 @@ public sealed class SidebarPageViewModel : INotifyPropertyChanged
         foreach (SidebarItemViewModel item in _allItems)
         {
             string? groupId = item.GroupId;
-            if (groupId == null && item.IsProtected)
+            if (groupId == null && string.Equals(item.Id, SidebarPolicy.OwnPageId, StringComparison.Ordinal))
             {
                 groupId = SidebarPolicy.GeneralGroupId;
             }

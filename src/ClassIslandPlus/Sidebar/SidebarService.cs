@@ -35,6 +35,15 @@ public sealed class SidebarService
     /// <summary>折叠分组图标（Fluent 图标 chevron_double_down_regular，U+E440）。</summary>
     public const string CollapseGroupIcon = "\ue440";
 
+    /// <summary>【ClassIsland+】分组的 ID。</summary>
+    public const string PlusGroupId = SidebarPolicy.PlusGroupId;
+
+    /// <summary>【ClassIsland+】分组的显示名称。</summary>
+    public const string PlusGroupName = SidebarPolicy.PlusGroupName;
+
+    /// <summary>本插件增强页面所属分组的图标（Fluent 图标，U+EA37）。</summary>
+    public const string PlusGroupIcon = "\uea37";
+
     private static ILogger? _logger;
 
     private readonly SidebarSettingsStore _store;
@@ -230,7 +239,7 @@ public sealed class SidebarService
     /// <summary>设置页面的显示状态，并立刻刷新已打开的设置窗口侧边栏。</summary>
     public bool SetState(string pageId, SidebarPageState state)
     {
-        if (SidebarPolicy.IsManagedPage(pageId) && state != SidebarPageState.Shown)
+        if (string.Equals(pageId, SidebarPolicy.OwnPageId, StringComparison.Ordinal) && state != SidebarPageState.Shown)
         {
             return false;
         }
@@ -266,12 +275,13 @@ public sealed class SidebarService
     public bool ApplyToRegistry()
     {
         EnsureCollapseGroupRegistered();
+        EnsurePlusGroupRegistered();
         bool anyChanged = false;
         SettingsPageInfo[] registered = SettingsWindowRegistryService.Registered.ToArray();
         foreach (SettingsPageInfo info in registered)
         {
             RecordOriginalState(info);
-            bool isOwn = SidebarPolicy.IsManagedPage(info.Id);
+            bool isOwn = string.Equals(info.Id, SidebarPolicy.OwnPageId, StringComparison.Ordinal);
             bool originalHide = _originalHideDefault[info.Id];
             string? originalGroup = _originalGroupId[info.Id];
             SidebarPageState state = isOwn ? SidebarPageState.Shown : _store.GetState(info.Id);
@@ -590,10 +600,22 @@ public sealed class SidebarService
         }
     }
 
+    private void EnsurePlusGroupRegistered()
+    {
+        if (!SettingsWindowRegistryService.Groups.ContainsKey(PlusGroupId))
+        {
+            SettingsWindowRegistryService.Groups[PlusGroupId] = new SettingsPageGroupInfo
+            {
+                IconExpression = PlusGroupIcon,
+                Name = PlusGroupName
+            };
+        }
+    }
+
     private void EnsureOwnPageVisible()
     {
         foreach (SettingsPageInfo own in SettingsWindowRegistryService.Registered
-                     .Where(x => SidebarPolicy.IsManagedPage(x.Id))
+                     .Where(x => string.Equals(x.Id, SidebarPolicy.OwnPageId, StringComparison.Ordinal))
                      .ToArray())
         {
             SetField(own, "HideDefault", "<HideDefault>k__BackingField", false);

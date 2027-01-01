@@ -7,7 +7,7 @@ using ClassIslandPlus.Core.Sidebar;
 namespace ClassIslandPlus.Marketplace;
 
 /// <summary>插件市场增强的设置页面（可选启用、免责声明、来源致谢）。</summary>
-[Group(SidebarPolicy.GeneralGroupId)]
+[Group(SidebarPolicy.PlusGroupId)]
 [SettingsPageInfo(
     SidebarPolicy.MarketplacePageId,
     "插件市场增强",

@@ -19,7 +19,7 @@ public sealed class SidebarItemViewModel : INotifyPropertyChanged
         Category = snapshot.Category;
         GroupId = snapshot.GroupId;
         GroupName = snapshot.GroupId == null ? null : service.GetGroupName(snapshot.GroupId) ?? snapshot.GroupId;
-        IsProtected = SidebarPolicy.IsManagedPage(Id);
+        IsProtected = _service.Store.IsProtected(Id);
         IsShownByDefault = !snapshot.HideDefault;
         _state = service.Store.GetState(Id);
     }
@@ -34,7 +34,7 @@ public sealed class SidebarItemViewModel : INotifyPropertyChanged
 
     public string? GroupName { get; }
 
-    /// <summary>本插件自己的管理页面永远可见。</summary>
+    /// <summary>侧边栏管理的总入口永远可见，保证用户始终能恢复其它页面。</summary>
     public bool IsProtected { get; }
 
     /// <summary>注册时是否默认显示。默认隐藏的页面无需管理。</summary>

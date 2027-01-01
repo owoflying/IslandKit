@@ -31,10 +31,8 @@ public sealed class SidebarSettingsStore
         _backupPath = filePath + ".bak";
         _protectedIds = new HashSet<string>(protectedPageIds ?? [], StringComparer.Ordinal)
         {
-            // 防御性：调用方传入空集合也不能让本插件的管理页面失去保护。
-            SidebarPolicy.OwnPageId,
-            SidebarPolicy.ComponentLibraryPageId,
-            SidebarPolicy.MarketplacePageId
+            // 防御性：调用方传入空集合也不能让本插件的管理入口失去保护。
+            SidebarPolicy.OwnPageId
         };
     }
 
