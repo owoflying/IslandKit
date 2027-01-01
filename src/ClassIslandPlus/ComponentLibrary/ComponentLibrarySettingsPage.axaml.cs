@@ -11,16 +11,13 @@ namespace ClassIslandPlus.ComponentLibrary;
 /// </summary>
 [Group(SidebarPolicy.GeneralGroupId)]
 [SettingsPageInfo(
-    OwnPageId,
+    SidebarPolicy.ComponentLibraryPageId,
     "组件库管理",
     "\ue8b7",
     "\ue8b7",
     SettingsPageCategory.External)]
 public partial class ComponentLibrarySettingsPage : SettingsPageBase
 {
-    /// <summary>本页在侧边栏中的页面 ID。</summary>
-    public const string OwnPageId = "classislandplus.componentlibrary";
-
     public ComponentLibrarySettingsPage(ComponentLibraryService service)
     {
         InitializeComponent();

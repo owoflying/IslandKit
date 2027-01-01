@@ -33,7 +33,8 @@ public sealed class SidebarSettingsStore
         {
             // 防御性：调用方传入空集合也不能让本插件的管理页面失去保护。
             SidebarPolicy.OwnPageId,
-            SidebarPolicy.ComponentLibraryPageId
+            SidebarPolicy.ComponentLibraryPageId,
+            SidebarPolicy.MarketplacePageId
         };
     }
 

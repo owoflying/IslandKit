@@ -32,11 +32,25 @@
 - 界面沿用 ClassIsland 原生组件库的紧凑列表风格：文件夹以可折叠分组展示，组件的归类与添加操作收在条目右侧的“更多”菜单和右键菜单里，避免打断列表。
 - 文件夹设置保存在插件配置目录的 `ComponentLibrary.json`，配置损坏时备份为 `.corrupt` 并回退为全部按插件自动归类。
 
+### 3. 插件市场增强（可选启用）
+
+在【应用设置】→【通用】→【插件市场增强】中启用后，把 ClassIsland 内置插件市场的数据源替换为网页插件市场 <https://ccipx.minisvc.com/about>：
+
+- **默认关闭**，需要用户主动开启；关闭后 ClassIsland 恢复使用官方插件源。
+- 数据源来自网页市场首页公开内嵌的插件索引（68+ 个插件，含版本、描述、下载量与 MD5），会被写成 ClassIsland 标准的 `PluginsIndex/Default/index.v2.json`，之后仍由 ClassIsland 自己的设置页渲染，因此界面与未来版本保持一致。
+- **安装方式**可选「自动（推荐）」「仅网站自带的 ClassIsland 安装方式」「网站下载并自动安装」。
+  - 自动模式默认使用网站自带的安装方式；**只有确认失败原因是 ClassIsland 下载源或自带插件市场问题时**，才回退为从网站下载并自动安装。其它原因（网络故障、用户取消等）不会自动回退。
+  - 回退安装优先使用网站提供的分块下载（逐块 MD5 校验），失败时改用 GitHub 直链；最终校验整包 MD5 后写入 `Cache/PluginPackages/{id}.cipx`，重启 ClassIsland 时由它自己完成安装。
+- 首次安装会弹出**免责声明与警告**：插件以 ClassIsland 身份运行、可访问本机资源；ClassIsland+ 与网页市场项目不对插件内容、安全性或由此造成的损失负责；安装需重启，立即重启会短暂关闭应用。
+- **致谢与来源**：感谢 [MINIOpenSource / ClassIsland Marketplace](https://github.com/MINIOpenSource/classisland-marketplace)（GPL-3.0）提供网页插件市场与分块下载服务。插件包来自各插件作者发布的地址，版权归各自作者所有。
+- 设置保存在 `Marketplace.json`（SchemaVersion 1），损坏时备份为 `.corrupt` 并恢复默认；运行日志见同目录的 `Marketplace.log`。
+
 ## 兼容性
 
 - 面向 ClassIsland 2.1.0.0 开发，插件 API 版本 2.1.0.0。
 - 隐藏/折叠通过反射修改 `SettingsPageInfo` 的 `HideDefault` 与 `GroupId` 实现，不注销页面。未来版本若侧边栏机制变化，会降级为不生效，而不会导致应用崩溃。
 - 组件库增强通过 Harmony 在 `EditModeView.OpenComponentsLibDrawer` 与 `ComponentsSettingsPage` 的构造后替换这两个界面的组件库内容；找不到对应方法时会跳过增强并记录日志，不影响 ClassIsland 与插件其余功能。
+- 插件市场增强通过 Harmony 前缀替换 `PluginMarketService.RefreshPluginSourceAsync`，只写标准 `index.v2.json`，不修改 ClassIsland 的界面与文件；找不到关键 API 或未来接口变化时降级为不生效并记录日志。网站自带安装路径 `classisland://app/plugin/install` 若未来由 ClassIsland 内置，则直接复用自带流程。
 - 侧边栏重建后，选中项的恢复会等待菜单项完成实体化，避免 FluentAvalonia `NavigationView` 选择指示器自投递循环造成界面无响应。
 
 ## 构建与测试

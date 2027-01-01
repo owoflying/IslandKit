@@ -3,6 +3,7 @@ using ClassIsland.Core.Abstractions;
 using ClassIsland.Core.Attributes;
 using ClassIsland.Core.Extensions.Registry;
 using ClassIslandPlus.ComponentLibrary;
+using ClassIslandPlus.Marketplace;
 using ClassIslandPlus.Sidebar;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -42,5 +43,42 @@ public class Plugin : PluginBase
         sidebar.ApplyToRegistry();
 
         ComponentLibraryHooks.Install(componentLibrary);
+
+        // 插件市场增强：可选启用，替换内置插件市场数据源为 ccipx 网页插件市场。
+        MarketplaceService marketplace = new(configFolder);
+        services.AddSingleton(marketplace);
+        services.AddSettingsPage<MarketplaceSettingsPage>();
+
+        // URI 导航服务要等 Host 构建好后才能取得，因此延后到应用启动完成时安装。
+        // 通过 IHostApplicationLifetime 注册，避免依赖 AppBase.Current 在插件初始化阶段的可用性。
+        services.AddSingleton<Microsoft.Extensions.Hosting.IHostedService>(_ =>
+            new MarketplaceStartupTask(marketplace));
     }
+}
+
+/// <summary>在 Host 启动完成后安装插件市场增强。</summary>
+internal sealed class MarketplaceStartupTask : Microsoft.Extensions.Hosting.IHostedService
+{
+    private readonly MarketplaceService _service;
+
+    public MarketplaceStartupTask(MarketplaceService service)
+    {
+        _service = service;
+    }
+
+    public Task StartAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            _service.Install();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[ClassIsland+] 安装插件市场增强失败：{ex.Message}");
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
