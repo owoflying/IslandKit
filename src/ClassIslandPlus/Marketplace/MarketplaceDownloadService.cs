@@ -19,6 +19,7 @@ namespace ClassIslandPlus.Marketplace;
 /// 在弱网/国内网络下经常失败；网页端则把 .cipx 切成 192KB 的小块放在站内静态目录并缓存，
 /// 因此下载稳定得多。这里用 Harmony 前缀拦截内置下载请求，改为同样的分块下载，
 /// 并复用 ClassIsland 自己的 DownloadTasks 进度对象与插件包缓存，保证原生界面与重启安装流程不变。
+/// 该拦截仅在用户启用「插件市场增强」时生效；使用原生插件市场时完全不干预其下载行为。
 /// </summary>
 public sealed class MarketplaceDownloadService
 {
@@ -87,6 +88,21 @@ public sealed class MarketplaceDownloadService
     {
         MarketplaceDownloadService? service = Current;
         if (service == null || string.IsNullOrWhiteSpace(id))
+        {
+            return true;
+        }
+
+        // 只有启用「插件市场增强」（替换内置市场）时才改变下载通道；
+        // 用户使用原生插件市场时不干预其下载行为。
+        try
+        {
+            MarketplaceService? marketplace = IAppHost.TryGetService<MarketplaceService>();
+            if (marketplace == null || !marketplace.Store.IsEnabled)
+            {
+                return true;
+            }
+        }
+        catch
         {
             return true;
         }

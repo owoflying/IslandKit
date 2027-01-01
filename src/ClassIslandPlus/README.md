@@ -43,7 +43,7 @@
 - **安装方式**可选「自动（推荐）」「仅网站自带的 ClassIsland 安装方式」「网站下载并自动安装」。
   - 自动模式默认使用网站自带的安装方式；**只有确认失败原因是 ClassIsland 下载源或自带插件市场问题时**，才回退为从网站下载并自动安装。其它原因（网络故障、用户取消等）不会自动回退。
   - 回退安装优先使用网站提供的分块下载（逐块 MD5 校验），失败时改用 GitHub 直链；最终校验整包 MD5 后写入 `Cache/PluginPackages/{id}.cipx`，重启 ClassIsland 时由它自己完成安装。
-  - **下载通道统一**：ClassIsland 内置市场（含「更新全部插件」）的 `RequestDownloadPlugin` 默认走 GitHub releases 直链，弱网/国内网络下经常失败。本插件会拦截该请求，改用网页端同款站内分块下载（带重试与逐块 MD5 校验），并复用 ClassIsland 自己的下载进度、重启标志与插件包缓存，因此原生界面与重启安装流程不变；找不到分块清单时才交回原生下载。
+  - **下载通道统一**：ClassIsland 内置市场（含「更新全部插件」）的 `RequestDownloadPlugin` 默认走 GitHub releases 直链，弱网/国内网络下经常失败。本插件会拦截该请求，改用网页端同款站内分块下载（带重试与逐块 MD5 校验），并复用 ClassIsland 自己的下载进度、重启标志与插件包缓存，因此原生界面与重启安装流程不变；找不到分块清单时才交回原生下载。**该下载通道替换只在启用「插件市场增强」时生效，使用原生插件市场时完全不干预其下载行为。**
 - 首次安装会弹出**免责声明与警告**：插件以 ClassIsland 身份运行、可访问本机资源；ClassIsland+ 与网页市场项目不对插件内容、安全性或由此造成的损失负责；安装需重启，立即重启会短暂关闭应用。
 - **致谢与来源**：感谢 [MINIOpenSource / ClassIsland Marketplace](https://github.com/MINIOpenSource/classisland-marketplace)（GPL-3.0）提供网页插件市场与分块下载服务。插件包来自各插件作者发布的地址，版权归各自作者所有。
 - 设置保存在 `Marketplace.json`（SchemaVersion 1），损坏时备份为 `.corrupt` 并恢复默认；运行日志见同目录的 `Marketplace.log`。
