@@ -23,7 +23,7 @@ namespace ClassIslandPlus.Marketplace;
 /// </summary>
 public sealed class MarketplaceDownloadService
 {
-    private const string LogPrefix = "[ClassIsland+] ";
+    private const string LogPrefix = "[IslandKit] ";
     private const string MarketServiceTypeName = "ClassIsland.Services.PluginMarketService";
 
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(60) };

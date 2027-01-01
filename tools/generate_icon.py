@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""生成 ClassIsland+ 插件图标（深色渐变圆角方块 + 抽象岛屿/组件 + 右上角加号）。"""
+"""生成 IslandKit 插件图标（深色渐变圆角方块 + 抽象岛屿/组件 + 右上角加号）。"""
 import io
 import math
 import os

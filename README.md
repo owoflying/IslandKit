@@ -1,4 +1,4 @@
-# ClassIsland+
+# IslandKit
 
 为 [ClassIsland](https://classisland.tech) 提供功能全面增强的插件。
 

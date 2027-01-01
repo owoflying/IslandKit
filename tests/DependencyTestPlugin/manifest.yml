@@ -1,12 +1,12 @@
 # nonk8s
 id: classislandplus.dependencytest
 name: 依赖测试实例插件
-description: 仅用于测试 ClassIsland+ 功能4（依赖选择窗口）的空插件，不实现任何功能。
+description: 仅用于测试 IslandKit 功能4（依赖选择窗口）的空插件，不实现任何功能。
 entranceAssembly: "DependencyTestPlugin.dll"
 url: https://example.invalid/DependencyTestPlugin
 version: 1.0.0.0
 apiVersion: 2.1.0.0
-author: ClassIsland+ test
+author: IslandKit test
 readme: README.md
 icon: icon.png
 dependencies:

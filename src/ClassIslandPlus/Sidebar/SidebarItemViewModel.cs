@@ -109,7 +109,7 @@ public sealed class SidebarItemViewModel : INotifyPropertyChanged
     };
 
     public string ProtectionHint => IsProtected
-        ? "这是 ClassIsland+ 的管理入口，固定在【通用】分组中，无法隐藏或折叠。"
+        ? "这是 IslandKit 的管理入口，固定在【通用】分组中，无法隐藏或折叠。"
         : "可设为显示、折叠或隐藏。隐藏后仍可通过本页的“临时打开”访问，不会影响页面注册和设置。";
 
     /// <summary>外部设置变化后同步本项的状态。</summary>

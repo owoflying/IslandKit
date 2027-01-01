@@ -39,7 +39,7 @@ public sealed class MarketplaceService
     /// <summary>开源项目主页。</summary>
     public const string ProjectUrl = "https://github.com/MINIOpenSource/classisland-marketplace";
 
-    private const string LogPrefix = "[ClassIsland+] ";
+    private const string LogPrefix = "[IslandKit] ";
     private const string PluginMarketServiceTypeName = "ClassIsland.Services.PluginMarketService";
     private const string SettingsTypeName = "ClassIsland.Models.Settings";
     private const string InstallUriPath = "app/plugin/install";
@@ -756,7 +756,7 @@ public sealed class MarketplaceService
                             Text = "以下依赖下载失败：" + detail + Environment.NewLine + Environment.NewLine +
                                    "警告：主插件仍会继续安装，但缺少这些依赖可能导致它无法正常加载或使用。" +
                                    "可以稍后在插件市场重新安装这些依赖。" + Environment.NewLine + Environment.NewLine +
-                                   "免责声明：ClassIsland+ 不对因缺少依赖导致的插件异常或数据损失负责。",
+                                   "免责声明：IslandKit 不对因缺少依赖导致的插件异常或数据损失负责。",
                             TextWrapping = Avalonia.Media.TextWrapping.Wrap
                         },
                         CloseButtonText = "知道了",
@@ -816,7 +816,7 @@ public sealed class MarketplaceService
                     "安装插件前的警告",
                     "警告：插件以 ClassIsland 的身份运行，可以访问本机文件、网络与系统资源。" +
                     "请只安装您信任的插件。本功能由第三方开源项目 ClassIsland Marketplace (ccipx.minisvc.com) 提供数据，" +
-                    "ClassIsland+ 与其作者不对插件内容、可用性、安全性或由此造成的任何损失负责。" +
+                    "IslandKit 与其作者不对插件内容、可用性、安全性或由此造成的任何损失负责。" +
                     Environment.NewLine + Environment.NewLine +
                     "安装后需要重启 ClassIsland 才会生效；重启会短暂关闭并重新打开应用。",
                     positiveText: "我已了解并继续",

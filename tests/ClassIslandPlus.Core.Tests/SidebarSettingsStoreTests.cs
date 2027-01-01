@@ -259,7 +259,7 @@ public class SidebarSettingsStoreTests : IDisposable
         Assert.False(SidebarPolicy.IsGroupedPage(""));
         Assert.False(SidebarPolicy.IsGroupedPage(null!));
         Assert.Equal("classislandplus.group", SidebarPolicy.PlusGroupId);
-        Assert.Equal("ClassIsland+", SidebarPolicy.PlusGroupName);
+        Assert.Equal("IslandKit", SidebarPolicy.PlusGroupName);
     }
 
     [Fact]

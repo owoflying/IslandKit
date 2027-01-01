@@ -8,7 +8,7 @@ public class ComponentSourceResolverTests
     private static readonly PluginSourceDescriptor[] Plugins =
     [
         new("extraisland", "ExtraIsland", @"C:\App\data\Plugins\extraisland", "ExtraIsland.dll"),
-        new("classislandplus", "ClassIsland+", @"C:\App\data\Plugins\classislandplus", "ClassIslandPlus.dll")
+        new("classislandplus", "IslandKit", @"C:\App\data\Plugins\classislandplus", "ClassIslandPlus.dll")
     ];
 
     [Fact]
@@ -32,7 +32,7 @@ public class ComponentSourceResolverTests
             Plugins);
 
         Assert.Equal("classislandplus", id);
-        Assert.Equal("ClassIsland+", name);
+        Assert.Equal("IslandKit", name);
     }
 
     [Fact]

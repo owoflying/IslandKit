@@ -18,7 +18,7 @@ namespace ClassIslandPlus.ComponentLibrary;
 /// </summary>
 public static class ComponentLibraryHooks
 {
-    private const string LogPrefix = "[ClassIsland+] ";
+    private const string LogPrefix = "[IslandKit] ";
     private const string EditModeViewTypeName = "ClassIsland.Controls.EditMode.EditModeView";
     private const string ComponentsSettingsPageTypeName = "ClassIsland.Views.SettingPages.ComponentsSettingsPage";
 

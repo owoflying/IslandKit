@@ -16,7 +16,7 @@
             <controls:InfoBar IsOpen="True"
                               Severity="Warning"
                               Title="第三方数据源与免责声明"
-                              Message="本功能会把 ClassIsland 内置插件市场的数据源替换为第三方网页插件市场 ccipx.minisvc.com。插件以 ClassIsland 的身份运行，可以访问本机文件、网络与系统资源；请只安装您信任的插件。ClassIsland+ 及其作者、以及该网页市场项目均不对插件内容、可用性、安全性或由此造成的任何损失负责。安装后需要重启 ClassIsland 才会生效。" />
+                              Message="本功能会把 ClassIsland 内置插件市场的数据源替换为第三方网页插件市场 ccipx.minisvc.com。插件以 ClassIsland 的身份运行，可以访问本机文件、网络与系统资源；请只安装您信任的插件。IslandKit 及其作者、以及该网页市场项目均不对插件内容、可用性、安全性或由此造成的任何损失负责。安装后需要重启 ClassIsland 才会生效。" />
 
             <controls:SettingsExpander Header="启用插件市场替换"
                                        Description="关闭时 ClassIsland 将恢复使用其官方插件源；本设置默认关闭。"

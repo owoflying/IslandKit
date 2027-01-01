@@ -24,7 +24,7 @@ public sealed class SidebarService
     private const string SettingsWindowTypeName = "ClassIsland.Views.SettingsWindowNew";
     private const string BuildMenuMethodName = "BuildNavigationMenuItems";
     private const string SelectNavItemMethodName = "SelectNavigationItem";
-    private const string LogPrefix = "[ClassIsland+] ";
+    private const string LogPrefix = "[IslandKit] ";
 
     /// <summary>折叠页面在侧边栏中归入的分组 ID。</summary>
     public const string CollapseGroupId = "classislandplus.collapsed";
@@ -35,10 +35,10 @@ public sealed class SidebarService
     /// <summary>折叠分组图标（Fluent 图标 chevron_double_down_regular，U+E440）。</summary>
     public const string CollapseGroupIcon = "\ue440";
 
-    /// <summary>【ClassIsland+】分组的 ID。</summary>
+    /// <summary>【IslandKit】分组的 ID。</summary>
     public const string PlusGroupId = SidebarPolicy.PlusGroupId;
 
-    /// <summary>【ClassIsland+】分组的显示名称。</summary>
+    /// <summary>【IslandKit】分组的显示名称。</summary>
     public const string PlusGroupName = SidebarPolicy.PlusGroupName;
 
     /// <summary>本插件增强页面所属分组的图标（Fluent 图标，U+EA37）。</summary>

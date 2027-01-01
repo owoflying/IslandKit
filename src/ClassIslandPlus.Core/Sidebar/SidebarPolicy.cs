@@ -18,10 +18,10 @@ public static class SidebarPolicy
     public const string PlusGroupId = "classislandplus.group";
 
     /// <summary>本插件增强页面所属分组的显示名称。</summary>
-    public const string PlusGroupName = "ClassIsland+";
+    public const string PlusGroupName = "IslandKit";
 
     /// <summary>
-    /// 本插件注册的、归入【ClassIsland+】分组的增强页面。
+    /// 本插件注册的、归入【IslandKit】分组的增强页面。
     /// 它们与普通插件页面一样可以被隐藏或折叠。
     /// </summary>
     public static readonly string[] GroupedPageIds =

@@ -19,7 +19,7 @@ namespace ClassIslandPlus.Dependencies;
 /// </summary>
 public sealed class DependencyInstallService
 {
-    private const string LogPrefix = "[ClassIsland+] ";
+    private const string LogPrefix = "[IslandKit] ";
     private readonly string _packageRoot;
     private ILogger? _logger;
 
@@ -293,7 +293,7 @@ public sealed class DependencyInstallService
                 "警告：缺少这些依赖，主插件可能在重启后无法正常加载或使用。" +
                 "可以在插件市场重新尝试安装这些依赖，或稍后手动安装。" +
                 Environment.NewLine + Environment.NewLine +
-                "免责声明：ClassIsland+ 不对因缺少依赖导致的插件异常或数据损失负责。");
+                "免责声明：IslandKit 不对因缺少依赖导致的插件异常或数据损失负责。");
         }
     }
 

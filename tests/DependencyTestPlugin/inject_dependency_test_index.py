@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """把「依赖测试实例插件」及其虚拟依赖节点注入 ClassIsland 的市场索引。
 
-用途：测试 ClassIsland+ 功能 4（依赖选择窗口）。
+用途：测试 IslandKit 功能 4（依赖选择窗口）。
 只修改 Config/PluginsIndex/Default/index.v2.json，不改动任何插件代码或 ClassIsland 本体。
 用法：python inject_dependency_test_index.py <index.v2.json 路径>
 
@@ -80,7 +80,7 @@ def make_entry(plugin_id, name, deps):
             "Url": "https://example.invalid",
             "Version": "1.0.0.0",
             "ApiVersion": "2.1.0.0",
-            "Author": "ClassIsland+ test",
+            "Author": "IslandKit test",
             "Dependencies": dep_list,
         },
         "RealIconPath": "",

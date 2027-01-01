@@ -16,7 +16,7 @@ namespace ClassIslandPlus.ComponentLibrary;
 /// </summary>
 public sealed class ComponentLibraryService
 {
-    private const string LogPrefix = "[ClassIsland+] ";
+    private const string LogPrefix = "[IslandKit] ";
 
     private static ILogger? _logger;
 

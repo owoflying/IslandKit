@@ -66,7 +66,7 @@ public sealed class DependencySelectionWindow
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[ClassIsland+] 显示依赖选择窗口失败：{ex.Message}");
+            Console.WriteLine($"[IslandKit] 显示依赖选择窗口失败：{ex.Message}");
             return (false, new HashSet<string>(StringComparer.Ordinal));
         }
     }

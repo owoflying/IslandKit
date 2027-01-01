@@ -87,7 +87,7 @@ internal sealed class MarketplaceStartupTask : Microsoft.Extensions.Hosting.IHos
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[ClassIsland+] 安装插件市场增强失败：{ex.Message}");
+            Console.WriteLine($"[IslandKit] 安装插件市场增强失败：{ex.Message}");
         }
 
         return Task.CompletedTask;

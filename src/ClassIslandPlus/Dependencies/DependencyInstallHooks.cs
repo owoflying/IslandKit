@@ -17,7 +17,7 @@ namespace ClassIslandPlus.Dependencies;
 /// </summary>
 public static class DependencyInstallHooks
 {
-    private const string LogPrefix = "[ClassIsland+] ";
+    private const string LogPrefix = "[IslandKit] ";
     private const string PluginsPageTypeName = "ClassIsland.Views.SettingPages.PluginsSettingsPage";
     private static bool _installed;
     private static DependencyInstallService? _service;
