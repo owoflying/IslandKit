@@ -54,6 +54,11 @@ public sealed class MarketplaceService
     private readonly MarketplaceSettingsStore _store;
     private readonly string _indexPath;
     private readonly string _packageRoot;
+    private readonly string _cachePath;
+    private readonly string _iconCacheDirectory;
+    private readonly string _readmeCacheDirectory;
+    private readonly object _assetsGate = new();
+    private Task? _assetsTask;
     private readonly object _refreshGate = new();
     private ILogger? _logger;
     private bool _patchInstalled;
@@ -82,6 +87,9 @@ public sealed class MarketplaceService
 
         _indexPath = Path.Combine(CommonDirectories.AppConfigPath, "PluginsIndex", "Default", "index.v2.json");
         _packageRoot = Path.Combine(CommonDirectories.AppCacheFolderPath, "PluginPackages");
+        _cachePath = Path.Combine(configDirectory, "MarketplaceIndex.html.cache");
+        _iconCacheDirectory = Path.Combine(CommonDirectories.AppCacheFolderPath, "ClassIslandPlus", "MarketIcons");
+        _readmeCacheDirectory = Path.Combine(CommonDirectories.AppCacheFolderPath, "ClassIslandPlus", "MarketReadmes");
     }
 
     public MarketplaceSettingsStore Store => _store;
@@ -194,7 +202,8 @@ public sealed class MarketplaceService
 
         try
         {
-            string html = await _http.GetStringAsync(SiteRoot + "/");
+            // 与网页端一致，弱网时先用上一次成功缓存的页面，再尝试网络并重试。
+            string html = await FetchHomepageAsync();
             string payload = MarketplacePayloadParser.ExtractNextFPayload(html);
             IReadOnlyList<MarketplacePlugin> plugins = MarketplacePayloadParser.ParsePlugins(payload);
             if (plugins.Count == 0)
@@ -205,7 +214,10 @@ public sealed class MarketplaceService
             }
 
             _plugins = plugins;
+            // 静态资源已缓存过时可立即写索引；否则后台缓存完成后重写，
+            // 下次启动或刷新时 ClassIsland 会自动用上本地图标与 README。
             WriteIndexFile(plugins);
+            StartAssetCaching(plugins);
             StatusMessage = $"已从 ccipx 读取 {plugins.Count} 个插件。";
             Log(StatusMessage);
             StateChanged?.Invoke(this, EventArgs.Empty);
@@ -228,6 +240,98 @@ public sealed class MarketplaceService
         }
     }
 
+    /// <summary>
+    /// 获取首页 HTML：网络优先并带重试/退避；网络失败时回退到上次成功保存的缓存，
+    /// 从而在不稳定网络下仍能显示完整的插件列表、图标与详情。
+    /// </summary>
+    private async Task<string> FetchHomepageAsync()
+    {
+        bool hasCache = File.Exists(_cachePath);
+        string? cached = hasCache ? TryReadCache() : null;
+        hasCache = cached != null;
+
+        Exception? lastError = null;
+        for (int attempt = 0; attempt < MarketplaceFetchPolicy.MaxAttempts; attempt++)
+        {
+            try
+            {
+                IReadOnlyList<string> urls = MarketplaceFetchPolicy.GetIndexPageUrls(
+                    SiteRoot, DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString());
+                foreach (string url in urls)
+                {
+                    string html = await _http.GetStringAsync(url);
+                    string payload = MarketplacePayloadParser.ExtractNextFPayload(html);
+                    if (MarketplacePayloadParser.ParsePlugins(payload).Count == 0)
+                    {
+                        throw new InvalidDataException("首页中未找到有效的插件索引数据。");
+                    }
+
+                    TryWriteCache(html);
+                    if (attempt > 0)
+                    {
+                        Log($"网页插件市场在第 {attempt + 1} 次尝试后读取成功。");
+                    }
+
+                    return html;
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidDataException)
+            {
+                lastError = ex;
+                if (!MarketplaceFetchPolicy.ShouldRetry(attempt, ex is not HttpRequestException && ex is not InvalidDataException, hasCache))
+                {
+                    break;
+                }
+
+                int delay = MarketplaceFetchPolicy.GetRetryDelayMs(attempt);
+                await Task.Delay(delay);
+            }
+        }
+
+        MarketplaceFetchSource? source = MarketplaceFetchPolicy.ResolveSource(false, hasCache);
+        if (source == MarketplaceFetchSource.Cache && cached != null)
+        {
+            Log($"网络读取失败（{lastError?.Message}），已回退到上次缓存的插件索引。");
+            return cached;
+        }
+
+        throw lastError ?? new InvalidDataException("无法读取网页插件市场数据。");
+    }
+
+    private string? TryReadCache()
+    {
+        try
+        {
+            string html = File.ReadAllText(_cachePath);
+            string payload = MarketplacePayloadParser.ExtractNextFPayload(html);
+            return MarketplacePayloadParser.ParsePlugins(payload).Count > 0 ? html : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private void TryWriteCache(string html)
+    {
+        try
+        {
+            string? folder = Path.GetDirectoryName(_cachePath);
+            if (!string.IsNullOrEmpty(folder))
+            {
+                Directory.CreateDirectory(folder);
+            }
+
+            string tmp = _cachePath + ".tmp";
+            File.WriteAllText(tmp, html);
+            File.Move(tmp, _cachePath, overwrite: true);
+        }
+        catch (Exception ex)
+        {
+            Log($"保存网页索引缓存失败：{ex.Message}");
+        }
+    }
+
     /// <summary>把网页数据写成 ClassIsland 认识的标准 <c>index.v2.json</c>。</summary>
     private void WriteIndexFile(IReadOnlyList<MarketplacePlugin> plugins)
     {
@@ -240,6 +344,15 @@ public sealed class MarketplaceService
         List<object> items = [];
         foreach (MarketplacePlugin plugin in plugins)
         {
+            // 网页端把图标与 README 缓存在自己的静态站点上，弱网时比 GitHub raw 稳定得多；
+            // 只有在网站没有缓存副本时才退回原始地址。
+            string iconPath = ResolveLocalIcon(plugin, ResolveSiteAsset(plugin.CachedIconFileMin, "/icons/", plugin.IconUrl));
+            string readme = ResolveLocalReadme(plugin,
+                string.IsNullOrWhiteSpace(plugin.LocalReadmePath)
+                    ? plugin.ReadmeUrl
+                    : SiteRoot + plugin.LocalReadmePath);
+            object[] dependencies = ParseDependencies(plugin.DependenciesJson);
+
             items.Add(new
             {
                 DownloadUrl = plugin.DownloadUrl,
@@ -251,16 +364,14 @@ public sealed class MarketplaceService
                     Id = plugin.Id,
                     Description = plugin.Description,
                     Icon = "icon.png",
-                    Readme = string.IsNullOrWhiteSpace(plugin.LocalReadmePath)
-                        ? plugin.ReadmeUrl
-                        : SiteRoot + plugin.LocalReadmePath,
+                    Readme = readme,
                     Url = plugin.ProjectUrl,
                     Version = plugin.Version,
                     ApiVersion = string.IsNullOrWhiteSpace(plugin.ApiVersion) ? "2.0.0.0" : plugin.ApiVersion,
                     Author = plugin.Author,
-                    Dependencies = JsonSerializer.Deserialize<object[]>(plugin.DependenciesJson) ?? []
+                    Dependencies = dependencies
                 },
-                RealIconPath = string.IsNullOrWhiteSpace(plugin.IconUrl) ? "" : plugin.IconUrl,
+                RealIconPath = iconPath,
                 DownloadCount = plugin.DownloadCount,
                 StarsCount = plugin.StarsCount
             });
@@ -275,6 +386,150 @@ public sealed class MarketplaceService
         string tmp = _indexPath + ".tmp";
         File.WriteAllText(tmp, JsonSerializer.Serialize(index, IndexJsonOptions));
         File.Move(tmp, _indexPath, overwrite: true);
+    }
+
+    /// <summary>启动一次后台静态资源缓存（图标 + README），重复调用不会并发重复执行。</summary>
+    private void StartAssetCaching(IReadOnlyList<MarketplacePlugin> plugins)
+    {
+        lock (_assetsGate)
+        {
+            if (_assetsTask is { IsCompleted: false })
+            {
+                return;
+            }
+
+            _assetsTask = Task.Run(async () =>
+            {
+                try
+                {
+                    await CacheAssetsAsync(plugins);
+                    // 缓存完成后重写索引，让图标与 README 指向本地文件（纯文件写入，无需 UI 线程）。
+                    WriteIndexFile(plugins);
+                    StateChanged?.Invoke(this, EventArgs.Empty);
+                }
+                catch (Exception ex)
+                {
+                    Log($"缓存网页市场静态资源失败：{ex.Message}");
+                }
+            });
+        }
+    }
+
+    /// <summary>
+    /// 把网站缓存的小图标与 README 下载到本地目录，已存在的不重复下载。
+    /// 单个资源失败不影响其它资源。
+    /// </summary>
+    private async Task CacheAssetsAsync(IReadOnlyList<MarketplacePlugin> plugins)
+    {
+        try
+        {
+            Directory.CreateDirectory(_iconCacheDirectory);
+            Directory.CreateDirectory(_readmeCacheDirectory);
+        }
+        catch (Exception ex)
+        {
+            Log($"创建静态资源缓存目录失败：{ex.Message}");
+            return;
+        }
+
+        using SemaphoreSlim semaphore = new(4);
+        List<Task> tasks = [];
+        foreach (MarketplacePlugin plugin in plugins)
+        {
+            tasks.Add(CacheAssetAsync(plugin.CachedIconFileMin, "/icons/",
+                Path.Combine(_iconCacheDirectory, plugin.Id + Path.GetExtension(plugin.CachedIconFileMin ?? "")),
+                plugin.Id, semaphore));
+            tasks.Add(CacheAssetAsync(
+                string.IsNullOrWhiteSpace(plugin.LocalReadmePath) ? null : Path.GetFileName(plugin.LocalReadmePath),
+                "/readmes/",
+                Path.Combine(_readmeCacheDirectory, plugin.Id + ".md"),
+                plugin.Id, semaphore));
+        }
+
+        try
+        {
+            await Task.WhenAll(tasks);
+        }
+        catch
+        {
+            // 单个任务内部已捕获异常。
+        }
+    }
+
+    private async Task CacheAssetAsync(string? fileName, string remoteFolder, string localPath, string pluginId, SemaphoreSlim semaphore)
+    {
+        if (string.IsNullOrWhiteSpace(fileName) || File.Exists(localPath))
+        {
+            return;
+        }
+
+        string url = SiteRoot + remoteFolder + fileName;
+        await semaphore.WaitAsync();
+        try
+        {
+            byte[] bytes = await _http.GetByteArrayAsync(url);
+            string tmp = localPath + ".tmp";
+            await File.WriteAllBytesAsync(tmp, bytes);
+            File.Move(tmp, localPath, overwrite: true);
+        }
+        catch (Exception ex)
+        {
+            Log($"缓存资源 {pluginId}（{fileName}）失败：{ex.Message}");
+        }
+        finally
+        {
+            semaphore.Release();
+        }
+    }
+
+    /// <summary>优先返回网站本地缓存的资源地址，没有缓存时退回原始地址。</summary>
+    private static string ResolveSiteAsset(string? cachedFile, string folder, string fallback)
+    {
+        return string.IsNullOrWhiteSpace(cachedFile)
+            ? fallback
+            : SiteRoot + folder + cachedFile;
+    }
+
+    /// <summary>若图标已缓存到本地，则返回本地绝对路径，弱网下无需再访问网络。</summary>
+    private string ResolveLocalIcon(MarketplacePlugin plugin, string fallback)
+    {
+        if (!string.IsNullOrWhiteSpace(plugin.CachedIconFileMin))
+        {
+            string local = Path.Combine(_iconCacheDirectory, plugin.Id + Path.GetExtension(plugin.CachedIconFileMin));
+            if (File.Exists(local))
+            {
+                return local;
+            }
+        }
+
+        return fallback;
+    }
+
+    /// <summary>若 README 已缓存到本地，返回本地绝对路径，弱网下详情页无需访问网络。</summary>
+    private string ResolveLocalReadme(MarketplacePlugin plugin, string fallback)
+    {
+        if (!string.IsNullOrWhiteSpace(plugin.LocalReadmePath))
+        {
+            string local = Path.Combine(_readmeCacheDirectory, plugin.Id + ".md");
+            if (File.Exists(local))
+            {
+                return local;
+            }
+        }
+
+        return fallback;
+    }
+
+    private static object[] ParseDependencies(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<object[]>(json) ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
     }
 
     /// <summary>

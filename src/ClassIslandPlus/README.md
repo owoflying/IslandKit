@@ -38,7 +38,8 @@
 在【应用设置】→【ClassIsland+】→【插件市场增强】中启用后，把 ClassIsland 内置插件市场的数据源替换为网页插件市场 <https://ccipx.minisvc.com/about>：
 
 - **默认关闭**，需要用户主动开启；关闭后 ClassIsland 恢复使用官方插件源。
-- 数据源来自网页市场首页公开内嵌的插件索引（68+ 个插件，含版本、描述、下载量与 MD5），会被写成 ClassIsland 标准的 `PluginsIndex/Default/index.v2.json`，之后仍由 ClassIsland 自己的设置页渲染，因此界面与未来版本保持一致。
+- 数据源来自网页市场首页公开内嵌的插件索引（68+ 个插件，含版本、描述、下载量、MD5 与依赖信息），会被写成 ClassIsland 标准的 `PluginsIndex/Default/index.v2.json`，之后仍由 ClassIsland 自己的设置页渲染，因此界面与未来版本保持一致。
+- **弱网稳健性**：数据获取与网页端的缓存思路对齐——网络请求带重试与指数退避，失败时回退到上次成功缓存的首页；网站已缓存的图标与 README 会异步下载到 `Cache/ClassIslandPlus/` 并在索引中指向本地文件，因此网络不稳定时插件名、图标与详情页仍可正常显示，不再依赖 GitHub raw 或远程 README。
 - **安装方式**可选「自动（推荐）」「仅网站自带的 ClassIsland 安装方式」「网站下载并自动安装」。
   - 自动模式默认使用网站自带的安装方式；**只有确认失败原因是 ClassIsland 下载源或自带插件市场问题时**，才回退为从网站下载并自动安装。其它原因（网络故障、用户取消等）不会自动回退。
   - 回退安装优先使用网站提供的分块下载（逐块 MD5 校验），失败时改用 GitHub 直链；最终校验整包 MD5 后写入 `Cache/PluginPackages/{id}.cipx`，重启 ClassIsland 时由它自己完成安装。

@@ -17,7 +17,9 @@ public sealed record MarketplacePlugin(
     string LocalReadmePath,
     long DownloadCount,
     long StarsCount,
-    string DependenciesJson);
+    string DependenciesJson,
+    string CachedIconFile,
+    string CachedIconFileMin);
 
 /// <summary>插件分块下载清单（与 ccipx 网站的 manifest.json 结构一致）。</summary>
 public sealed record MarketplaceChunkManifest(

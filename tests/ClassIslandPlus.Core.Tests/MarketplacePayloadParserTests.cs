@@ -103,6 +103,8 @@ public class MarketplacePayloadParserTests
         Assert.Contains("\"IsRequired\":true", plugin.DependenciesJson);
         Assert.Contains("optional.lib", plugin.DependenciesJson);
         Assert.Contains("\"IsRequired\":false", plugin.DependenciesJson);
+        Assert.Equal("demo.png", plugin.CachedIconFile);
+        Assert.Equal("demo.min.webp", plugin.CachedIconFileMin);
     }
 
     [Fact]

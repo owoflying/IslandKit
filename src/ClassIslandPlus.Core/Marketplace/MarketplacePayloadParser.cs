@@ -225,7 +225,9 @@ public static class MarketplacePayloadParser
             GetString(element, "LocalReadmeUrl"),
             GetLong(element, "DownloadCount"),
             GetLong(element, "StarsCount"),
-            SerializeDependencies(Get(manifest, "Dependencies")));
+            SerializeDependencies(Get(manifest, "Dependencies")),
+            GetString(element, "CachedIconFile"),
+            GetString(element, "CachedIconFileMin"));
     }
 
     /// <summary>解析分块下载清单；无效时返回 null。</summary>
