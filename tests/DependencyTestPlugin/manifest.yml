@@ -1,0 +1,48 @@
+# nonk8s
+id: classislandplus.dependencytest
+name: 依赖测试实例插件
+description: 仅用于测试 ClassIsland+ 功能4（依赖选择窗口）的空插件，不实现任何功能。
+entranceAssembly: "DependencyTestPlugin.dll"
+url: https://example.invalid/DependencyTestPlugin
+version: 1.0.0.0
+apiVersion: 2.1.0.0
+author: ClassIsland+ test
+readme: README.md
+icon: icon.png
+dependencies:
+  - id: test.dep.nodeA
+    isRequired: true
+  - id: lrs2187.LibPinyin
+    isRequired: true
+  - id: SystemTools
+    isRequired: true
+  - id: grantUiAccess
+    isRequired: true
+  - id: gordon.randompicker
+    isRequired: true
+  - id: dev.hellowrc.classIslandHide
+    isRequired: true
+  - id: bywhite.mediaisland
+    isRequired: true
+  - id: fictive.deep.required
+    isRequired: true
+  - id: AdvancedTimeIsland
+    isRequired: true
+  - id: FancyAnima
+    isRequired: true
+  - id: classisland.startUpAsAdmin
+    isRequired: true
+  - id: test.dep.optionalChain
+    isRequired: false
+  - id: CIImage
+    isRequired: false
+  - id: lrs2187.sai
+    isRequired: false
+  - id: com.fengjian868.holidaycountdown
+    isRequired: false
+  - id: fictive.missing.optional
+    isRequired: false
+  - id: ink.lipoly.ext.lychee
+    isRequired: false
+  - id: TranTMenu
+    isRequired: false

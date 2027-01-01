@@ -55,6 +55,7 @@ public sealed class MarketplaceService
     private readonly string _indexPath;
     private readonly string _packageRoot;
     private readonly string _cachePath;
+    private readonly string _testEntriesPath;
     private readonly string _iconCacheDirectory;
     private readonly string _readmeCacheDirectory;
     private readonly object _assetsGate = new();
@@ -88,6 +89,7 @@ public sealed class MarketplaceService
         _indexPath = Path.Combine(CommonDirectories.AppConfigPath, "PluginsIndex", "Default", "index.v2.json");
         _packageRoot = Path.Combine(CommonDirectories.AppCacheFolderPath, "PluginPackages");
         _cachePath = Path.Combine(configDirectory, "MarketplaceIndex.html.cache");
+        _testEntriesPath = Path.Combine(configDirectory, "TestIndexEntries.json");
         _iconCacheDirectory = Path.Combine(CommonDirectories.AppCacheFolderPath, "ClassIslandPlus", "MarketIcons");
         _readmeCacheDirectory = Path.Combine(CommonDirectories.AppCacheFolderPath, "ClassIslandPlus", "MarketReadmes");
     }
@@ -377,6 +379,10 @@ public sealed class MarketplaceService
             });
         }
 
+        // 可选的本地测试条目：存在 TestIndexEntries.json 时，把它里面的插件条目
+        // 追加到生成的索引中（用于依赖选择窗口等功能的测试，不影响正常数据源）。
+        AppendTestEntries(items);
+
         object index = new
         {
             Plugins = items,
@@ -386,6 +392,34 @@ public sealed class MarketplaceService
         string tmp = _indexPath + ".tmp";
         File.WriteAllText(tmp, JsonSerializer.Serialize(index, IndexJsonOptions));
         File.Move(tmp, _indexPath, overwrite: true);
+    }
+
+    private void AppendTestEntries(List<object> items)
+    {
+        try
+        {
+            if (!File.Exists(_testEntriesPath))
+            {
+                return;
+            }
+
+            using JsonDocument document = JsonDocument.Parse(File.ReadAllText(_testEntriesPath));
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
+            {
+                return;
+            }
+
+            foreach (JsonElement element in document.RootElement.EnumerateArray())
+            {
+                items.Add(element.Clone());
+            }
+
+            Log($"已从 {Path.GetFileName(_testEntriesPath)} 追加 {document.RootElement.GetArrayLength()} 个测试条目。");
+        }
+        catch (Exception ex)
+        {
+            Log($"读取本地测试条目失败：{ex.Message}");
+        }
     }
 
     /// <summary>启动一次后台静态资源缓存（图标 + README），重复调用不会并发重复执行。</summary>
