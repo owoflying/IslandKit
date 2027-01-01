@@ -50,6 +50,12 @@ public class Plugin : PluginBase
         services.AddSingleton(marketplace);
         services.AddSettingsPage<MarketplaceSettingsPage>();
 
+        // 把插件下载切换为网页市场的分块下载通道（弱网下比 GitHub 直链稳定），
+        // 拦截的是内置市场服务，因此替换过/原生的市场都能生效。
+        MarketplaceDownloadService marketplaceDownload = new(configFolder);
+        services.AddSingleton(marketplaceDownload);
+        marketplaceDownload.Install();
+
         // 插件依赖选择窗口：拦截内置插件市场的安装命令，替换过/原生的市场都能生效。
         DependencyInstallService dependencies = new(
             Path.Combine(ClassIsland.Core.CommonDirectories.AppCacheFolderPath, "PluginPackages"));
