@@ -208,6 +208,44 @@ public class SidebarSettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Component_library_page_is_protected()
+    {
+        SidebarSettingsStore store = NewStore();
+        store.Load();
+
+        Assert.True(store.IsProtected(SidebarPolicy.ComponentLibraryPageId));
+        Assert.False(store.SetState(SidebarPolicy.ComponentLibraryPageId, SidebarPageState.Hidden));
+        Assert.False(store.SetState(SidebarPolicy.ComponentLibraryPageId, SidebarPageState.Collapsed));
+        Assert.Equal(SidebarPageState.Shown, store.GetState(SidebarPolicy.ComponentLibraryPageId));
+    }
+
+    [Fact]
+    public void Both_managed_pages_survive_tampered_file()
+    {
+        File.WriteAllText(
+            FilePath,
+            $$"""{"SchemaVersion":2,"HiddenPageIds":["{{SidebarPolicy.OwnPageId}}","{{SidebarPolicy.ComponentLibraryPageId}}"],"CollapsedPageIds":["{{SidebarPolicy.OwnPageId}}","{{SidebarPolicy.ComponentLibraryPageId}}"]}""");
+
+        SidebarSettingsStore store = NewStore();
+        store.Load();
+
+        Assert.Equal(SidebarPageState.Shown, store.GetState(SidebarPolicy.OwnPageId));
+        Assert.Equal(SidebarPageState.Shown, store.GetState(SidebarPolicy.ComponentLibraryPageId));
+        Assert.Empty(store.GetHiddenPageIds());
+        Assert.Empty(store.GetCollapsedPageIds());
+    }
+
+    [Fact]
+    public void Managed_page_ids_are_recognised()
+    {
+        Assert.True(SidebarPolicy.IsManagedPage(SidebarPolicy.OwnPageId));
+        Assert.True(SidebarPolicy.IsManagedPage(SidebarPolicy.ComponentLibraryPageId));
+        Assert.False(SidebarPolicy.IsManagedPage("advanced"));
+        Assert.False(SidebarPolicy.IsManagedPage(""));
+        Assert.False(SidebarPolicy.IsManagedPage(null!));
+    }
+
+    [Fact]
     public void Tampered_file_cannot_collapse_or_hide_protected_page()
     {
         File.WriteAllText(

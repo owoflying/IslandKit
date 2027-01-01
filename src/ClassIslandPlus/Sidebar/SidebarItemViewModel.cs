@@ -19,7 +19,7 @@ public sealed class SidebarItemViewModel : INotifyPropertyChanged
         Category = snapshot.Category;
         GroupId = snapshot.GroupId;
         GroupName = snapshot.GroupId == null ? null : service.GetGroupName(snapshot.GroupId) ?? snapshot.GroupId;
-        IsProtected = string.Equals(Id, SidebarPolicy.OwnPageId, StringComparison.Ordinal);
+        IsProtected = SidebarPolicy.IsManagedPage(Id);
         IsShownByDefault = !snapshot.HideDefault;
         _state = service.Store.GetState(Id);
     }

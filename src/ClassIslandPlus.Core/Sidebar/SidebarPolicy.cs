@@ -8,6 +8,26 @@ public static class SidebarPolicy
     /// <summary>本插件侧边栏设置页的 ID。此页面永远不允许被隐藏。</summary>
     public const string OwnPageId = "classislandplus.sidebar";
 
+    /// <summary>本插件组件库管理页的 ID。</summary>
+    public const string ComponentLibraryPageId = "classislandplus.componentlibrary";
+
+    /// <summary>
+    /// 本插件注册的所有管理页面。它们都允许在侧边栏中被管理，但永远不能被隐藏或折叠，
+    /// 以免用户失去重新打开管理功能的入口。
+    /// </summary>
+    public static readonly string[] ManagedPageIds =
+    [
+        OwnPageId,
+        ComponentLibraryPageId
+    ];
+
+    /// <summary>判断某个页面是否为本插件自己的管理页面。</summary>
+    public static bool IsManagedPage(string pageId)
+    {
+        return !string.IsNullOrWhiteSpace(pageId) &&
+               ManagedPageIds.Contains(pageId, StringComparer.Ordinal);
+    }
+
     /// <summary>本插件管理页面归属的内置分组（ClassIsland【通用】分组）。</summary>
     public const string GeneralGroupId = "classisland.general";
 
@@ -35,7 +55,7 @@ public static class SidebarPolicy
 
     public static bool IsProtected(string pageId, IReadOnlySet<string> protectedIds)
     {
-        return string.Equals(pageId, OwnPageId, StringComparison.Ordinal) ||
+        return IsManagedPage(pageId) ||
                protectedIds.Contains(pageId);
     }
 }

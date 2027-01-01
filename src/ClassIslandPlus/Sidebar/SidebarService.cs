@@ -230,7 +230,7 @@ public sealed class SidebarService
     /// <summary>设置页面的显示状态，并立刻刷新已打开的设置窗口侧边栏。</summary>
     public bool SetState(string pageId, SidebarPageState state)
     {
-        if (string.Equals(pageId, SidebarPolicy.OwnPageId, StringComparison.Ordinal) && state != SidebarPageState.Shown)
+        if (SidebarPolicy.IsManagedPage(pageId) && state != SidebarPageState.Shown)
         {
             return false;
         }
@@ -271,7 +271,7 @@ public sealed class SidebarService
         foreach (SettingsPageInfo info in registered)
         {
             RecordOriginalState(info);
-            bool isOwn = string.Equals(info.Id, SidebarPolicy.OwnPageId, StringComparison.Ordinal);
+            bool isOwn = SidebarPolicy.IsManagedPage(info.Id);
             bool originalHide = _originalHideDefault[info.Id];
             string? originalGroup = _originalGroupId[info.Id];
             SidebarPageState state = isOwn ? SidebarPageState.Shown : _store.GetState(info.Id);
@@ -592,16 +592,14 @@ public sealed class SidebarService
 
     private void EnsureOwnPageVisible()
     {
-        SettingsPageInfo? own = SettingsWindowRegistryService.Registered
-            .FirstOrDefault(x => string.Equals(x.Id, SidebarPolicy.OwnPageId, StringComparison.Ordinal));
-        if (own == null)
+        foreach (SettingsPageInfo own in SettingsWindowRegistryService.Registered
+                     .Where(x => SidebarPolicy.IsManagedPage(x.Id))
+                     .ToArray())
         {
-            return;
+            SetField(own, "HideDefault", "<HideDefault>k__BackingField", false);
+            string? originalGroup = _originalGroupId.TryGetValue(own.Id, out string? group) ? group : null;
+            SetField(own, "GroupId", "<GroupId>k__BackingField", originalGroup);
         }
-
-        SetField(own, "HideDefault", "<HideDefault>k__BackingField", false);
-        string? originalGroup = _originalGroupId.TryGetValue(own.Id, out string? group) ? group : null;
-        SetField(own, "GroupId", "<GroupId>k__BackingField", originalGroup);
     }
 
     private void RecordOriginalState(SettingsPageInfo info)

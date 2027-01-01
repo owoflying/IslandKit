@@ -1,0 +1,20 @@
+<ci:SettingsPageBase
+    x:Class="ClassIslandPlus.ComponentLibrary.ComponentLibrarySettingsPage"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ci="http://classisland.tech/schemas/xaml/core"
+    xmlns:cl="clr-namespace:ClassIslandPlus.ComponentLibrary"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    d:DesignHeight="640"
+    d:DesignWidth="900">
+    <Grid RowDefinitions="Auto,*" Margin="8,8,8,12">
+        <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,8">
+            <TextBlock Text="组件库管理" FontSize="24" FontWeight="Medium" />
+            <TextBlock TextWrapping="Wrap" Opacity="0.8"
+                       Text="管理主界面组件库的搜索、来源插件筛选与文件夹分类。这里的设置同时作用于编辑模式的“组件库”抽屉和【设置】→【组件】中的“组件库”页签；组件本身及其设置不会被修改。" />
+        </StackPanel>
+        <cl:ComponentLibraryView x:Name="LibraryView" Grid.Row="1" />
+    </Grid>
+</ci:SettingsPageBase>
