@@ -5,18 +5,19 @@
     xmlns:ci="http://classisland.tech/schemas/xaml/core"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:controls="clr-namespace:FluentAvalonia.UI.Controls;assembly=FluentAvalonia"
     mc:Ignorable="d"
-    d:DesignHeight="600"
-    d:DesignWidth="800">
-    <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="16">
-        <StackPanel Grid.Row="0" Spacing="8">
+    d:DesignHeight="640"
+    d:DesignWidth="900">
+    <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="8,8,8,12">
+        <StackPanel Grid.Row="0" Spacing="4">
             <TextBlock Text="侧边栏管理" FontSize="24" FontWeight="Medium" />
             <TextBlock TextWrapping="Wrap" Opacity="0.8"
-                       Text="隐藏不需要的设置侧边栏页面。被隐藏的页面不会被卸载，仍可通过 URI 或内部链接访问；本插件的管理入口始终保留在侧边栏中。" />
-            <TextBlock Text="{Binding SummaryText}" Opacity="0.8" />
+                       Text="管理 ClassIsland 设置侧边栏中各个页面的显示方式。被隐藏的页面不会被卸载，也不会删除设置；随时可以在本页点击“临时打开”访问，并在本页重新显示。" />
+            <TextBlock Text="{Binding SummaryText}" Opacity="0.85" FontWeight="Medium" />
         </StackPanel>
 
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" Margin="0,16,0,8">
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" Margin="0,12,0,6">
             <TextBox Grid.Column="0"
                      Watermark="搜索页面名称、ID 或分组…"
                      Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
@@ -27,41 +28,80 @@
         <TextBlock Grid.Row="2"
                    Text="{Binding StatusMessage}"
                    Foreground="{DynamicResource SystemFillColorSuccessBrush}"
-                   Margin="0,0,0,8"
+                   Margin="0,0,0,6"
+                   TextWrapping="Wrap"
                    IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
         <Border Grid.Row="3" CornerRadius="8" BorderThickness="1"
                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                 Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
             <Panel>
-                <ListBox ItemsSource="{Binding FilteredItems}"
-                         Background="Transparent"
-                         BorderThickness="0"
-                         Padding="4">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <Grid ColumnDefinitions="*,Auto" Margin="8,4">
-                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="Medium" />
-                                    <TextBlock Opacity="0.65" FontSize="12">
-                                        <Run Text="{Binding Id}" />
-                                        <Run Text="  ·  " />
-                                        <Run Text="{Binding GroupDisplay}" />
-                                        <Run Text="  ·  " />
-                                        <Run Text="{Binding StatusText}" />
-                                    </TextBlock>
-                                </StackPanel>
-                                <ToggleSwitch Grid.Column="1"
-                                              IsChecked="{Binding IsHidden, Mode=TwoWay}"
-                                              IsEnabled="{Binding IsToggleEnabled}"
-                                              OnContent="隐藏"
-                                              OffContent="显示"
-                                              VerticalAlignment="Center"
-                                              ToolTip.Tip="{Binding ProtectionHint}" />
-                            </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                <ScrollViewer>
+                    <ItemsControl ItemsSource="{Binding Groups}" Margin="4">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Expander IsExpanded="{Binding IsExpanded, Mode=TwoWay}"
+                                          HorizontalAlignment="Stretch"
+                                          Margin="0,2,0,6"
+                                          Padding="0">
+                                    <Expander.Header>
+                                        <Grid ColumnDefinitions="*,Auto" MinWidth="320">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{Binding Name}"
+                                                       FontSize="16"
+                                                       FontWeight="SemiBold"
+                                                       VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding SummaryText}"
+                                                       Opacity="0.7"
+                                                       FontSize="12"
+                                                       Margin="12,0,6,0"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Expander.Header>
+                                    <ItemsControl ItemsSource="{Binding Items}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Padding="12,8" Margin="4,1"
+                                                        CornerRadius="6"
+                                                        Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}">
+                                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                                                        <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="Medium" />
+                                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                                <TextBlock Text="{Binding Id}" Opacity="0.6" FontSize="12" />
+                                                                <TextBlock Text="{Binding StateText}" Opacity="0.85" FontSize="12"
+                                                                           FontWeight="SemiBold" />
+                                                            </StackPanel>
+                                                            <TextBlock Text="{Binding StateHint}" Opacity="0.65" FontSize="11"
+                                                                       TextWrapping="Wrap" />
+                                                        </StackPanel>
+                                                        <ComboBox Grid.Column="1"
+                                                                  Width="112"
+                                                                  VerticalAlignment="Center"
+                                                                  SelectedIndex="{Binding StateIndex, Mode=TwoWay}"
+                                                                  IsEnabled="{Binding IsToggleEnabled}"
+                                                                  ToolTip.Tip="{Binding ProtectionHint}">
+                                                            <ComboBoxItem Content="显示" />
+                                                            <ComboBoxItem Content="折叠" />
+                                                            <ComboBoxItem Content="隐藏" />
+                                                        </ComboBox>
+                                                        <Button Grid.Column="2"
+                                                                Content="{Binding OpenButtonText}"
+                                                                IsEnabled="{Binding CanOpen}"
+                                                                VerticalAlignment="Center"
+                                                                Click="OpenButton_OnClick"
+                                                                Tag="{Binding}" />
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Expander>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
                 <TextBlock Text="{Binding EmptyText}"
                            HorizontalAlignment="Center"
                            VerticalAlignment="Center"

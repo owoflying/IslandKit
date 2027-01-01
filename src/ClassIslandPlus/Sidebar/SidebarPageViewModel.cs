@@ -9,21 +9,23 @@ namespace ClassIslandPlus.Sidebar;
 public sealed class SidebarPageViewModel : INotifyPropertyChanged
 {
     private readonly SidebarService _service;
+    private readonly List<SidebarItemViewModel> _allItems = [];
+    private readonly List<SidebarGroupViewModel> _allGroups = [];
+    private readonly Dictionary<string, bool> _groupExpansion = new(StringComparer.Ordinal);
     private string _searchText = "";
     private string _statusMessage = "";
+    private bool _filteredEmpty;
 
     public SidebarPageViewModel(SidebarService service)
     {
         _service = service;
-        AllItems = [];
-        FilteredItems = [];
+        Groups = [];
         LoadItems();
         _service.Store.Changed += (_, _) => RefreshStatus();
     }
 
-    public ObservableCollection<SidebarItemViewModel> AllItems { get; }
-
-    public ObservableCollection<SidebarItemViewModel> FilteredItems { get; }
+    /// <summary>当前搜索条件下可见的分组。</summary>
+    public ObservableCollection<SidebarGroupViewModel> Groups { get; }
 
     public string SearchText
     {
@@ -56,81 +58,173 @@ public sealed class SidebarPageViewModel : INotifyPropertyChanged
         }
     }
 
-    public int TotalCount => AllItems.Count(x => x.CanManage);
+    public int TotalCount => _allItems.Count(x => x.CanManage);
 
-    public int HiddenCount => AllItems.Count(x => x.CanManage && x.IsHidden);
+    public int ShownCount => _allItems.Count(x => x.CanManage && x.State == SidebarPageState.Shown);
 
-    public string SummaryText => $"侧边栏共 {TotalCount} 项，已隐藏 {HiddenCount} 项";
+    public int CollapsedCount => _allItems.Count(x => x.CanManage && x.State == SidebarPageState.Collapsed);
 
-    public string EmptyText => AllItems.Count(x => x.CanManage) == 0
+    public int HiddenCount => _allItems.Count(x => x.CanManage && x.State == SidebarPageState.Hidden);
+
+    public string SummaryText =>
+        $"侧边栏共 {TotalCount} 项 · 显示 {ShownCount} · 折叠 {CollapsedCount} · 隐藏 {HiddenCount}";
+
+    public string EmptyText => TotalCount == 0
         ? "当前没有可管理的侧边栏页面。"
-        : "没有匹配的页面。";
+        : "没有匹配的页面或分组。";
 
-    public bool IsEmpty => FilteredItems.Count == 0;
+    public bool IsEmpty => _filteredEmpty;
 
     public void ApplyFilter()
     {
         string keyword = SearchText.Trim();
-        IEnumerable<SidebarItemViewModel> query = AllItems.Where(x => x.CanManage);
-        if (keyword.Length > 0)
+        Groups.Clear();
+        foreach (SidebarGroupViewModel group in _allGroups)
         {
-            query = query.Where(x =>
-                x.Name.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
-                x.Id.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
-                (x.GroupName?.Contains(keyword, StringComparison.OrdinalIgnoreCase) ?? false));
+            group.ApplyFilter(keyword);
+            if (group.Items.Count > 0)
+            {
+                Groups.Add(group);
+            }
         }
 
-        FilteredItems.Clear();
-        foreach (SidebarItemViewModel item in query)
-        {
-            FilteredItems.Add(item);
-        }
-
+        _filteredEmpty = Groups.Count == 0;
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(EmptyText));
     }
 
     public void ResetAll()
     {
-        if (_service.ResetAll())
-        {
-            RefreshStatus();
-            StatusMessage = "已恢复全部侧边栏页面。";
-        }
-        else
-        {
-            StatusMessage = "当前没有隐藏任何页面。";
-        }
+        bool changed = _service.ResetAll();
+        RefreshStatus();
+        StatusMessage = changed
+            ? "已恢复全部侧边栏页面为显示状态。"
+            : "当前所有侧边栏页面都已经处于显示状态。";
     }
 
     public void Reload()
     {
         LoadItems();
-        RefreshStatus();
-        StatusMessage = "已重新读取侧边栏页面列表。";
+        StatusMessage = $"已重新读取侧边栏页面列表，共 {TotalCount} 项。";
+    }
+
+    public void OpenTemporarily(SidebarItemViewModel item)
+    {
+        if (item.IsProtected)
+        {
+            StatusMessage = "当前已经位于本插件的管理页面。";
+            return;
+        }
+
+        bool opened = _service.OpenPageTemporarily(item.Id);
+        StatusMessage = opened
+            ? $"已临时打开「{item.Name}」，其侧边栏状态保持不变。"
+            : $"未能临时打开「{item.Name}」，请查看应用日志。";
     }
 
     private void LoadItems()
     {
-        AllItems.Clear();
+        _allItems.Clear();
+        _allGroups.Clear();
         foreach (SidebarPageSnapshot page in _service.GetPages())
         {
-            AllItems.Add(new SidebarItemViewModel(_service, page));
+            SidebarItemViewModel item = new(_service, page);
+            if (item.CanManage)
+            {
+                _allItems.Add(item);
+            }
         }
 
+        BuildGroups();
         ApplyFilter();
         RefreshStatus();
     }
 
+    private void BuildGroups()
+    {
+        // 本插件的管理页固定归入【通用】分组，即使它本身没有分组。
+        Dictionary<string, (string Name, List<SidebarItemViewModel> Items)> map = new(StringComparer.Ordinal);
+        List<string> groupOrder = [];
+        List<SidebarItemViewModel> ungrouped = [];
+
+        foreach (SidebarItemViewModel item in _allItems)
+        {
+            string? groupId = item.GroupId;
+            if (groupId == null && item.IsProtected)
+            {
+                groupId = SidebarPolicy.GeneralGroupId;
+            }
+
+            if (groupId == null)
+            {
+                ungrouped.Add(item);
+                continue;
+            }
+
+            if (!map.TryGetValue(groupId, out (string Name, List<SidebarItemViewModel> Items) group))
+            {
+                string name = item.GroupName ?? _service.GetGroupName(groupId) ?? SidebarPolicy.GeneralGroupName;
+                group = (name, []);
+                map[groupId] = group;
+                groupOrder.Add(groupId);
+            }
+
+            group.Items.Add(item);
+        }
+
+        // “通用”分组固定排在最前。
+        if (groupOrder.Remove(SidebarPolicy.GeneralGroupId))
+        {
+            groupOrder.Insert(0, SidebarPolicy.GeneralGroupId);
+        }
+
+        foreach (string groupId in groupOrder)
+        {
+            (string name, List<SidebarItemViewModel> items) = map[groupId];
+            bool expanded = !_groupExpansion.TryGetValue(groupId, out bool saved) || saved;
+            _allGroups.Add(new SidebarGroupViewModel(
+                groupId,
+                name,
+                items,
+                expanded,
+                OnGroupExpansionChanged));
+        }
+
+        if (ungrouped.Count > 0)
+        {
+            const string key = "__ungrouped__";
+            bool expanded = !_groupExpansion.TryGetValue(key, out bool saved) || saved;
+            _allGroups.Add(new SidebarGroupViewModel(
+                key,
+                "未分组",
+                ungrouped,
+                expanded,
+                OnGroupExpansionChanged));
+        }
+    }
+
+    private void OnGroupExpansionChanged(string key, bool isExpanded)
+    {
+        _groupExpansion[key] = isExpanded;
+    }
+
     private void RefreshStatus()
     {
-        OnPropertyChanged(nameof(TotalCount));
-        OnPropertyChanged(nameof(HiddenCount));
-        OnPropertyChanged(nameof(SummaryText));
-        foreach (SidebarItemViewModel item in AllItems)
+        foreach (SidebarItemViewModel item in _allItems)
         {
             item.RefreshFromStore();
         }
+
+        foreach (SidebarGroupViewModel group in _allGroups)
+        {
+            group.RefreshSummary();
+        }
+
+        OnPropertyChanged(nameof(TotalCount));
+        OnPropertyChanged(nameof(ShownCount));
+        OnPropertyChanged(nameof(CollapsedCount));
+        OnPropertyChanged(nameof(HiddenCount));
+        OnPropertyChanged(nameof(SummaryText));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

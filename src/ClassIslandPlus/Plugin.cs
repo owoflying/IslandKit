@@ -29,7 +29,7 @@ public class Plugin : PluginBase
         services.AddSingleton(sidebar);
         services.AddSettingsPage<SidebarSettingsPage>();
 
-        // 尽早挂钩，保证设置窗口第一次构建导航时就能应用隐藏设置。
+        // 尽早挂钩，保证设置窗口第一次构建导航时就能应用隐藏/折叠设置。
         sidebar.InstallPatch();
         sidebar.ApplyToRegistry();
     }

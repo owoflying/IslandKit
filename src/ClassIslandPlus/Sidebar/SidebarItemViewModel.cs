@@ -8,7 +8,7 @@ namespace ClassIslandPlus.Sidebar;
 public sealed class SidebarItemViewModel : INotifyPropertyChanged
 {
     private readonly SidebarService _service;
-    private bool _isHidden;
+    private SidebarPageState _state;
     private bool _isBusy;
 
     public SidebarItemViewModel(SidebarService service, SidebarPageSnapshot snapshot)
@@ -21,7 +21,7 @@ public sealed class SidebarItemViewModel : INotifyPropertyChanged
         GroupName = snapshot.GroupId == null ? null : service.GetGroupName(snapshot.GroupId) ?? snapshot.GroupId;
         IsProtected = string.Equals(Id, SidebarPolicy.OwnPageId, StringComparison.Ordinal);
         IsShownByDefault = !snapshot.HideDefault;
-        _isHidden = service.Store.IsHidden(Id);
+        _state = service.Store.GetState(Id);
     }
 
     public string Id { get; }
@@ -44,27 +44,31 @@ public sealed class SidebarItemViewModel : INotifyPropertyChanged
 
     public bool IsToggleEnabled => CanManage && !IsProtected;
 
-    public string ProtectionHint => IsProtected ? "管理入口，始终显示" : "已隐藏（仍可通过链接访问）";
+    /// <summary>当前状态：显示 / 折叠 / 隐藏。</summary>
+    public SidebarPageState State => _state;
 
-    public bool IsHidden
+    /// <summary>
+    /// 供三态选择框绑定：0 = 显示，1 = 折叠，2 = 隐藏。
+    /// </summary>
+    public int StateIndex
     {
-        get => _isHidden;
+        get => Array.IndexOf(StateOrder, _state);
         set
         {
-            if (IsProtected && value)
+            if (value < 0 || value >= StateOrder.Length)
             {
-                // Toggle 切到“隐藏”时强制拉回可见。
-                if (_isHidden)
-                {
-                    return;
-                }
+                return;
+            }
 
-                _isHidden = false;
+            SidebarPageState state = StateOrder[value];
+            if (IsProtected && state != SidebarPageState.Shown)
+            {
+                // 受保护页面无法被隐藏或折叠，拉回显示。
                 OnPropertyChanged();
                 return;
             }
 
-            if (_isBusy || _isHidden == value)
+            if (_isBusy || _state == state)
             {
                 return;
             }
@@ -72,10 +76,8 @@ public sealed class SidebarItemViewModel : INotifyPropertyChanged
             _isBusy = true;
             try
             {
-                bool changed = _service.SetHidden(Id, value);
-                _isHidden = changed ? value : _service.Store.IsHidden(Id);
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(StatusText));
+                _service.SetState(Id, state);
+                RefreshFromStore();
             }
             finally
             {
@@ -84,23 +86,56 @@ public sealed class SidebarItemViewModel : INotifyPropertyChanged
         }
     }
 
-    public string StatusText => IsProtected ? "始终显示" : IsHidden ? "已隐藏" : "显示中";
+    public string StateText => _state switch
+    {
+        SidebarPageState.Hidden => "隐藏",
+        SidebarPageState.Collapsed => "折叠",
+        _ => "显示"
+    };
 
-    public string GroupDisplay => GroupName == null ? "未分组" : $"分组：{GroupName}";
+    public string OpenButtonText => IsProtected
+        ? "当前页"
+        : _state == SidebarPageState.Hidden
+            ? "临时打开"
+            : "打开";
 
-    /// <summary>外部设置变化后同步本项的隐藏状态。</summary>
+    public bool CanOpen => !IsProtected;
+
+    public string StateHint => _state switch
+    {
+        SidebarPageState.Hidden => "已从侧边栏隐藏。页面本身没有被卸载，仍可用“临时打开”访问。",
+        SidebarPageState.Collapsed => "已归入侧边栏的“折叠”分组。",
+        _ => "正在 ClassIsland 的侧边栏中显示。"
+    };
+
+    public string ProtectionHint => IsProtected
+        ? "这是 ClassIsland+ 的管理入口，固定在【通用】分组中，无法隐藏或折叠。"
+        : "可设为显示、折叠或隐藏。隐藏后仍可通过本页的“临时打开”访问，不会影响页面注册和设置。";
+
+    /// <summary>外部设置变化后同步本项的状态。</summary>
     public void RefreshFromStore()
     {
-        bool hidden = _service.Store.IsHidden(Id);
-        if (_isHidden == hidden)
+        SidebarPageState state = _service.Store.GetState(Id);
+        if (_state == state)
         {
             return;
         }
 
-        _isHidden = hidden;
-        OnPropertyChanged(nameof(IsHidden));
-        OnPropertyChanged(nameof(StatusText));
+        _state = state;
+        OnPropertyChanged(nameof(State));
+        OnPropertyChanged(nameof(StateIndex));
+        OnPropertyChanged(nameof(StateText));
+        OnPropertyChanged(nameof(OpenButtonText));
+        OnPropertyChanged(nameof(StateHint));
+        OnPropertyChanged(nameof(ProtectionHint));
     }
+
+    private static readonly SidebarPageState[] StateOrder =
+    [
+        SidebarPageState.Shown,
+        SidebarPageState.Collapsed,
+        SidebarPageState.Hidden
+    ];
 
     public event PropertyChangedEventHandler? PropertyChanged;
 

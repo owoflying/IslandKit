@@ -143,4 +143,113 @@ public class SidebarSettingsStoreTests : IDisposable
         Assert.True(store.IsHidden("advanced"));
         Assert.Null(store.LastError);
     }
+
+    [Fact]
+    public void Collapsed_state_persists_and_reloads()
+    {
+        SidebarSettingsStore store = NewStore();
+        store.Load();
+
+        Assert.True(store.SetState("advanced", SidebarPageState.Collapsed));
+
+        SidebarSettingsStore reloaded = NewStore();
+        reloaded.Load();
+
+        Assert.True(reloaded.IsCollapsed("advanced"));
+        Assert.False(reloaded.IsHidden("advanced"));
+        Assert.Equal(SidebarPageState.Collapsed, reloaded.GetState("advanced"));
+        Assert.Equal(["advanced"], reloaded.GetCollapsedPageIds());
+    }
+
+    [Fact]
+    public void Changing_state_keeps_hidden_and_collapsed_mutually_exclusive()
+    {
+        SidebarSettingsStore store = NewStore();
+        store.Load();
+
+        store.SetState("advanced", SidebarPageState.Hidden);
+        store.SetState("advanced", SidebarPageState.Collapsed);
+
+        Assert.Equal(SidebarPageState.Collapsed, store.GetState("advanced"));
+        Assert.Empty(store.GetHiddenPageIds());
+        Assert.Equal(["advanced"], store.GetCollapsedPageIds());
+
+        store.SetState("advanced", SidebarPageState.Hidden);
+
+        Assert.Equal(SidebarPageState.Hidden, store.GetState("advanced"));
+        Assert.Empty(store.GetCollapsedPageIds());
+    }
+
+    [Fact]
+    public void Schema1_configuration_loads_as_shown_and_hidden_only()
+    {
+        File.WriteAllText(
+            FilePath,
+            """{"SchemaVersion":1,"HiddenPageIds":["advanced"]}""");
+
+        SidebarSettingsStore store = NewStore();
+        store.Load();
+
+        Assert.Null(store.LastError);
+        Assert.Equal(SidebarPageState.Hidden, store.GetState("advanced"));
+        Assert.Equal(SidebarPageState.Shown, store.GetState("about"));
+        Assert.Empty(store.GetCollapsedPageIds());
+    }
+
+    [Fact]
+    public void Protected_page_cannot_be_collapsed()
+    {
+        SidebarSettingsStore store = NewStore();
+        store.Load();
+
+        Assert.False(store.SetState(SidebarPolicy.OwnPageId, SidebarPageState.Collapsed));
+        Assert.False(store.SetState(SidebarPolicy.OwnPageId, SidebarPageState.Hidden));
+        Assert.Equal(SidebarPageState.Shown, store.GetState(SidebarPolicy.OwnPageId));
+    }
+
+    [Fact]
+    public void Tampered_file_cannot_collapse_or_hide_protected_page()
+    {
+        File.WriteAllText(
+            FilePath,
+            $$"""{"SchemaVersion":2,"HiddenPageIds":["{{SidebarPolicy.OwnPageId}}"],"CollapsedPageIds":["{{SidebarPolicy.OwnPageId}}"]}""");
+
+        SidebarSettingsStore store = NewStore();
+        store.Load();
+
+        Assert.Equal(SidebarPageState.Shown, store.GetState(SidebarPolicy.OwnPageId));
+        Assert.Empty(store.GetHiddenPageIds());
+        Assert.Empty(store.GetCollapsedPageIds());
+    }
+
+    [Fact]
+    public void Hidden_wins_when_id_appears_in_both_lists()
+    {
+        File.WriteAllText(
+            FilePath,
+            """{"SchemaVersion":2,"HiddenPageIds":["advanced"],"CollapsedPageIds":["advanced","about"]}""");
+
+        SidebarSettingsStore store = NewStore();
+        store.Load();
+
+        Assert.Equal(SidebarPageState.Hidden, store.GetState("advanced"));
+        Assert.Equal(SidebarPageState.Collapsed, store.GetState("about"));
+        Assert.Equal(["about"], store.GetCollapsedPageIds());
+    }
+
+    [Fact]
+    public void Reset_clears_both_hidden_and_collapsed_states()
+    {
+        SidebarSettingsStore store = NewStore();
+        store.Load();
+        store.SetState("advanced", SidebarPageState.Collapsed);
+        store.SetState("about", SidebarPageState.Hidden);
+
+        Assert.True(store.Reset());
+        Assert.Empty(store.GetHiddenPageIds());
+        Assert.Empty(store.GetCollapsedPageIds());
+        Assert.Equal(SidebarPageState.Shown, store.GetState("advanced"));
+        Assert.Equal(SidebarPageState.Shown, store.GetState("about"));
+        Assert.False(store.Reset());
+    }
 }

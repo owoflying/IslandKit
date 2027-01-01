@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace ClassIslandPlus.Core.Sidebar;
 
 /// <summary>
-/// 负责侧边栏隐藏设置的加载、校验、持久化。
+/// 负责侧边栏状态的加载、校验、持久化。
 /// 不依赖 ClassIsland 运行时，便于单元测试和未来复用。
 /// </summary>
 public sealed class SidebarSettingsStore
@@ -18,12 +18,13 @@ public sealed class SidebarSettingsStore
 
     private readonly object _gate = new();
     private readonly HashSet<string> _hidden = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _collapsed = new(StringComparer.Ordinal);
     private readonly HashSet<string> _protectedIds;
     private readonly string _filePath;
     private readonly string _backupPath;
 
     /// <param name="filePath">设置文件路径。</param>
-    /// <param name="protectedPageIds">永远不允许隐藏的页面 ID（本插件自己的设置页）。</param>
+    /// <param name="protectedPageIds">永远不允许隐藏或折叠的页面 ID（本插件自己的设置页）。</param>
     public SidebarSettingsStore(string filePath, IEnumerable<string> protectedPageIds)
     {
         _filePath = filePath;
@@ -40,10 +41,10 @@ public sealed class SidebarSettingsStore
     /// <summary>最近一次操作产生的错误信息，没有错误时为 null。</summary>
     public string? LastError { get; private set; }
 
-    /// <summary>隐藏设置发生改变后触发。</summary>
+    /// <summary>状态发生改变后触发。</summary>
     public event EventHandler? Changed;
 
-    /// <summary>是否受保护、永远不允许隐藏。</summary>
+    /// <summary>是否受保护、永远不允许隐藏或折叠。</summary>
     public bool IsProtected(string pageId) => _protectedIds.Contains(pageId);
 
     /// <summary>返回当前有效的隐藏页面 ID（受保护页面不会出现）。</summary>
@@ -55,11 +56,49 @@ public sealed class SidebarSettingsStore
         }
     }
 
+    /// <summary>返回当前有效的折叠页面 ID（受保护页面不会出现）。</summary>
+    public IReadOnlyCollection<string> GetCollapsedPageIds()
+    {
+        lock (_gate)
+        {
+            return _collapsed.ToArray();
+        }
+    }
+
     public bool IsHidden(string pageId)
     {
         lock (_gate)
         {
             return !IsProtected(pageId) && _hidden.Contains(pageId);
+        }
+    }
+
+    public bool IsCollapsed(string pageId)
+    {
+        lock (_gate)
+        {
+            return !IsProtected(pageId) && _collapsed.Contains(pageId);
+        }
+    }
+
+    /// <summary>获取页面当前状态。受保护页面永远返回显示。</summary>
+    public SidebarPageState GetState(string pageId)
+    {
+        lock (_gate)
+        {
+            if (IsProtected(pageId))
+            {
+                return SidebarPageState.Shown;
+            }
+
+            if (_hidden.Contains(pageId))
+            {
+                return SidebarPageState.Hidden;
+            }
+
+            return _collapsed.Contains(pageId)
+                ? SidebarPageState.Collapsed
+                : SidebarPageState.Shown;
         }
     }
 
@@ -72,6 +111,7 @@ public sealed class SidebarSettingsStore
         {
             LastError = null;
             _hidden.Clear();
+            _collapsed.Clear();
             if (!File.Exists(_filePath))
             {
                 return;
@@ -92,21 +132,22 @@ public sealed class SidebarSettingsStore
             catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
             {
                 _hidden.Clear();
+                _collapsed.Clear();
                 LastError = $"读取侧边栏设置失败，已回退为全部显示：{ex.Message}";
                 TryBackupCorruptFile();
             }
         }
     }
 
-    /// <summary>修改单个页面的隐藏状态，受保护页面会被拒绝。</summary>
-    public bool SetHidden(string pageId, bool hidden)
+    /// <summary>设置单个页面的状态。受保护页面只允许显示状态。</summary>
+    public bool SetState(string pageId, SidebarPageState state)
     {
-        if (string.IsNullOrWhiteSpace(pageId))
+        if (string.IsNullOrWhiteSpace(pageId) || !Enum.IsDefined(state))
         {
             return false;
         }
 
-        if (hidden && IsProtected(pageId))
+        if (state != SidebarPageState.Shown && IsProtected(pageId))
         {
             return false;
         }
@@ -114,7 +155,7 @@ public sealed class SidebarSettingsStore
         bool changed;
         lock (_gate)
         {
-            changed = hidden ? _hidden.Add(pageId) : _hidden.Remove(pageId);
+            changed = ApplyState(pageId, state);
         }
 
         if (changed)
@@ -126,44 +167,21 @@ public sealed class SidebarSettingsStore
         return changed;
     }
 
-    /// <summary>隐藏一组页面，自动跳过受保护页面；返回实际改变的页面 ID。</summary>
-    public IReadOnlyList<string> SetHiddenMany(IEnumerable<string> pageIds, bool hidden)
+    /// <summary>修改单个页面的隐藏状态，受保护页面会被拒绝。</summary>
+    public bool SetHidden(string pageId, bool hidden)
     {
-        List<string> changed = [];
-        lock (_gate)
-        {
-            foreach (string pageId in pageIds)
-            {
-                if (string.IsNullOrWhiteSpace(pageId) || (hidden && IsProtected(pageId)))
-                {
-                    continue;
-                }
-
-                bool modified = hidden ? _hidden.Add(pageId) : _hidden.Remove(pageId);
-                if (modified)
-                {
-                    changed.Add(pageId);
-                }
-            }
-        }
-
-        if (changed.Count > 0)
-        {
-            Save();
-            Changed?.Invoke(this, EventArgs.Empty);
-        }
-
-        return changed;
+        return SetState(pageId, hidden ? SidebarPageState.Hidden : SidebarPageState.Shown);
     }
 
-    /// <summary>恢复全部侧边栏页面。</summary>
+    /// <summary>恢复全部侧边栏页面为显示状态。</summary>
     public bool Reset()
     {
         bool changed;
         lock (_gate)
         {
-            changed = _hidden.Count > 0;
+            changed = _hidden.Count > 0 || _collapsed.Count > 0;
             _hidden.Clear();
+            _collapsed.Clear();
         }
 
         if (changed)
@@ -191,7 +209,8 @@ public sealed class SidebarSettingsStore
                 SidebarSettings settings = new()
                 {
                     SchemaVersion = SidebarSettings.CurrentSchemaVersion,
-                    HiddenPageIds = _hidden.OrderBy(x => x, StringComparer.Ordinal).ToList()
+                    HiddenPageIds = _hidden.OrderBy(x => x, StringComparer.Ordinal).ToList(),
+                    CollapsedPageIds = _collapsed.OrderBy(x => x, StringComparer.Ordinal).ToList()
                 };
 
                 string json = JsonSerializer.Serialize(settings, SerializerOptions);
@@ -215,31 +234,53 @@ public sealed class SidebarSettingsStore
         }
     }
 
+    private bool ApplyState(string pageId, SidebarPageState state)
+    {
+        return state switch
+        {
+            SidebarPageState.Hidden => _hidden.Add(pageId) | _collapsed.Remove(pageId),
+            SidebarPageState.Collapsed => _collapsed.Add(pageId) | _hidden.Remove(pageId),
+            _ => _hidden.Remove(pageId) | _collapsed.Remove(pageId)
+        };
+    }
+
     private void ApplyLoaded(SidebarSettings settings)
     {
-        if (settings.HiddenPageIds == null)
+        if (settings.HiddenPageIds != null)
         {
-            return;
+            foreach (string id in settings.HiddenPageIds)
+            {
+                if (string.IsNullOrWhiteSpace(id) || IsProtected(id))
+                {
+                    // 曾经写入的非法/受保护 ID 直接丢弃，绝不隐藏本插件页面。
+                    continue;
+                }
+
+                _hidden.Add(id);
+            }
         }
 
-        foreach (string id in settings.HiddenPageIds)
+        if (settings.CollapsedPageIds != null)
         {
-            if (string.IsNullOrWhiteSpace(id) || IsProtected(id))
+            foreach (string id in settings.CollapsedPageIds)
             {
-                // 曾经写入的非法/受保护 ID 直接丢弃，绝不隐藏本插件页面。
-                continue;
-            }
+                if (string.IsNullOrWhiteSpace(id) || IsProtected(id) || _hidden.Contains(id))
+                {
+                    continue;
+                }
 
-            _hidden.Add(id);
+                _collapsed.Add(id);
+            }
         }
     }
 
     private static void Migrate(SidebarSettings settings)
     {
-        // SchemaVersion 1 是当前版本。未来可在此按版本升级旧字段。
-        if (settings.SchemaVersion < 1)
+        // SchemaVersion 1 只有 HiddenPageIds，读取后 CollapsedPageIds 为空即可。
+        // SchemaVersion 2 起支持折叠状态。
+        if (settings.SchemaVersion < SidebarSettings.CurrentSchemaVersion)
         {
-            settings.SchemaVersion = 1;
+            settings.SchemaVersion = SidebarSettings.CurrentSchemaVersion;
         }
     }
 
