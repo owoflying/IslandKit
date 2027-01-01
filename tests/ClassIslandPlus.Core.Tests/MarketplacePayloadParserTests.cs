@@ -25,7 +25,10 @@ public class MarketplacePayloadParserTests
               "Version": "1.0.0",
               "ApiVersion": "2.0.0.0",
               "Author": "demo",
-              "Dependencies": []
+              "Dependencies": [
+                { "Id": "ink.lipoly.ext.lychee", "IsRequired": true },
+                { "Id": "optional.lib", "IsRequired": false }
+              ]
             },
             "RealIconPath": "https://github.com/demo.png",
             "DownloadCount": 1234,
@@ -96,6 +99,10 @@ public class MarketplacePayloadParserTests
         Assert.Equal("/readmes/demo.md", plugin.LocalReadmePath);
         Assert.Equal(1234, plugin.DownloadCount);
         Assert.Equal(56, plugin.StarsCount);
+        Assert.Contains("ink.lipoly.ext.lychee", plugin.DependenciesJson);
+        Assert.Contains("\"IsRequired\":true", plugin.DependenciesJson);
+        Assert.Contains("optional.lib", plugin.DependenciesJson);
+        Assert.Contains("\"IsRequired\":false", plugin.DependenciesJson);
     }
 
     [Fact]

@@ -46,12 +46,26 @@
 - **致谢与来源**：感谢 [MINIOpenSource / ClassIsland Marketplace](https://github.com/MINIOpenSource/classisland-marketplace)（GPL-3.0）提供网页插件市场与分块下载服务。插件包来自各插件作者发布的地址，版权归各自作者所有。
 - 设置保存在 `Marketplace.json`（SchemaVersion 1），损坏时备份为 `.corrupt` 并恢复默认；运行日志见同目录的 `Marketplace.log`。
 
+### 4. 插件依赖选择窗口
+
+通过 Harmony 拦截 ClassIsland 内置插件市场的安装命令，因此**替换过的市场和原生插件市场都能生效**：
+
+- 安装带依赖的插件时弹出选择窗口，列出全部依赖（支持依赖的依赖，自动处理循环依赖与超深依赖链）。
+- **必选依赖**（未安装）默认勾选；取消勾选仍可继续安装，但会弹出「主插件可能无法使用」的警告。
+- **可选依赖**可以选择下载，但默认不勾选，不勾选也没有警告。
+- **已安装的依赖**不默认勾选、不警告、不重复下载，也不会再展开它的依赖。
+- 已在下载队列或已存在安装包的插件同样不会重复下载。
+- 每一行都可以点「详情」切换到该插件的正常详情页；点击后选择窗口会关闭并跳转。
+- 下载按「深层依赖优先、主插件最后」的顺序进行；主插件下载成功但依赖失败时，会明确提示缺少的依赖并给出免责声明警告。
+- 没有依赖的插件完全交回 ClassIsland 原生安装流程，不干扰其系统兼容性检查。
+
 ## 兼容性
 
 - 面向 ClassIsland 2.1.0.0 开发，插件 API 版本 2.1.0.0。
 - 隐藏/折叠通过反射修改 `SettingsPageInfo` 的 `HideDefault` 与 `GroupId` 实现，不注销页面。未来版本若侧边栏机制变化，会降级为不生效，而不会导致应用崩溃。
 - 组件库增强通过 Harmony 在 `EditModeView.OpenComponentsLibDrawer` 与 `ComponentsSettingsPage` 的构造后替换这两个界面的组件库内容；找不到对应方法时会跳过增强并记录日志，不影响 ClassIsland 与插件其余功能。
-- 插件市场增强通过 Harmony 前缀替换 `PluginMarketService.RefreshPluginSourceAsync`，只写标准 `index.v2.json`，不修改 ClassIsland 的界面与文件；找不到关键 API 或未来接口变化时降级为不生效并记录日志。网站自带安装路径 `classisland://app/plugin/install` 若未来由 ClassIsland 内置，则直接复用自带流程。
+- 插件市场增强通过 Harmony 前缀替换 `PluginMarketService.RefreshPluginSourceAsync`，只写标准 `index.v2.json`（包含插件依赖信息），不修改 ClassIsland 的界面与文件；找不到关键 API 或未来接口变化时降级为不生效并记录日志。网站自带安装路径 `classisland://app/plugin/install` 若未来由 ClassIsland 内置，则直接复用自带流程。
+- 依赖选择窗口拦截的是 `PluginsSettingsPage.InstallPlugin(string)` 安装命令本身；未来若该方法更名，会跳过增强，安装仍按原生流程进行。
 - 侧边栏重建后，选中项的恢复会等待菜单项完成实体化，避免 FluentAvalonia `NavigationView` 选择指示器自投递循环造成界面无响应。
 
 ## 构建与测试

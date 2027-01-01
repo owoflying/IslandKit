@@ -3,6 +3,7 @@ using ClassIsland.Core.Abstractions;
 using ClassIsland.Core.Attributes;
 using ClassIsland.Core.Extensions.Registry;
 using ClassIslandPlus.ComponentLibrary;
+using ClassIslandPlus.Dependencies;
 using ClassIslandPlus.Marketplace;
 using ClassIslandPlus.Sidebar;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,6 +49,12 @@ public class Plugin : PluginBase
         MarketplaceService marketplace = new(configFolder);
         services.AddSingleton(marketplace);
         services.AddSettingsPage<MarketplaceSettingsPage>();
+
+        // 插件依赖选择窗口：拦截内置插件市场的安装命令，替换过/原生的市场都能生效。
+        DependencyInstallService dependencies = new(
+            Path.Combine(ClassIsland.Core.CommonDirectories.AppCacheFolderPath, "PluginPackages"));
+        services.AddSingleton(dependencies);
+        DependencyInstallHooks.Install(dependencies);
 
         // URI 导航服务要等 Host 构建好后才能取得，因此延后到应用启动完成时安装。
         // 通过 IHostApplicationLifetime 注册，避免依赖 AppBase.Current 在插件初始化阶段的可用性。

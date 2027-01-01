@@ -7,7 +7,9 @@ using ClassIsland.Core.Abstractions.Services;
 using ClassIsland.Core.Models.Plugin;
 using ClassIsland.Core.Models.UriNavigation;
 using ClassIsland.Shared;
+using ClassIslandPlus.Core.Dependencies;
 using ClassIslandPlus.Core.Marketplace;
+using ClassIslandPlus.Dependencies;
 using FluentAvalonia.UI.Controls;
 using HarmonyLib;
 using Microsoft.Extensions.Logging;
@@ -256,7 +258,7 @@ public sealed class MarketplaceService
                     Version = plugin.Version,
                     ApiVersion = string.IsNullOrWhiteSpace(plugin.ApiVersion) ? "2.0.0.0" : plugin.ApiVersion,
                     Author = plugin.Author,
-                    Dependencies = Array.Empty<object>()
+                    Dependencies = JsonSerializer.Deserialize<object[]>(plugin.DependenciesJson) ?? []
                 },
                 RealIconPath = string.IsNullOrWhiteSpace(plugin.IconUrl) ? "" : plugin.IconUrl,
                 DownloadCount = plugin.DownloadCount,
@@ -399,7 +401,89 @@ public sealed class MarketplaceService
             return;
         }
 
+        await DirectDownloadWithDependenciesAsync(id);
+    }
+
+    /// <summary>
+    /// 直接安装前也检查依赖：有依赖时先弹选择窗口，勾选的依赖同样走网页下载流程；
+    /// 依赖下载失败而主插件成功时会给出明确警告。
+    /// </summary>
+    private async Task DirectDownloadWithDependenciesAsync(string id)
+    {
+        try
+        {
+            DependencyInstallService? dependencyService = IAppHost.TryGetService<DependencyInstallService>();
+            if (dependencyService != null && dependencyService.HasDependencies(id))
+            {
+                (bool confirmed, IReadOnlySet<string> selectedIds) =
+                    await DependencySelectionWindow.ShowAsync(
+                        DependencyGraph.Build(dependencyService.BuildCatalog(), id),
+                        id,
+                        DependencyInstallHooks.OpenPluginDetails);
+                if (!confirmed)
+                {
+                    Log("用户取消了依赖选择窗口，安装未开始。");
+                    return;
+                }
+
+                List<string> failed = [];
+                foreach (string dependencyId in selectedIds)
+                {
+                    if (!await DirectDownloadAndInstallAsync(dependencyId, silent: true))
+                    {
+                        failed.Add(dependencyId);
+                    }
+                }
+
+                if (failed.Count > 0)
+                {
+                    string detail = string.Join(", ", failed);
+                    Log($"以下依赖下载失败：{detail}");
+                    await ShowMissingDependencyWarningAsync(detail);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Log($"处理依赖下载失败：{ex.Message}");
+        }
+
         await DirectDownloadAndInstallAsync(id);
+    }
+
+    private static async Task ShowMissingDependencyWarningAsync(string detail)
+    {
+        try
+        {
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(async () =>
+            {
+                try
+                {
+                    await new ContentDialog
+                    {
+                        Title = "部分依赖下载失败",
+                        Content = new Avalonia.Controls.TextBlock
+                        {
+                            Text = "以下依赖下载失败：" + detail + Environment.NewLine + Environment.NewLine +
+                                   "警告：主插件仍会继续安装，但缺少这些依赖可能导致它无法正常加载或使用。" +
+                                   "可以稍后在插件市场重新安装这些依赖。" + Environment.NewLine + Environment.NewLine +
+                                   "免责声明：ClassIsland+ 不对因缺少依赖导致的插件异常或数据损失负责。",
+                            TextWrapping = Avalonia.Media.TextWrapping.Wrap
+                        },
+                        CloseButtonText = "知道了",
+                        DefaultButton = ContentDialogButton.Close
+                    }.ShowAsync();
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine(LogPrefix + $"显示依赖失败提示失败：{ex.Message}");
+                }
+            });
+        }
+        catch
+        {
+            // UI 不可用时仅保留日志。
+        }
     }
 
     /// <summary>
@@ -461,7 +545,7 @@ public sealed class MarketplaceService
     /// 回退流程：从网页市场下载 .cipx（优先用网站的分块下载，失败再用直链），
     /// 校验 MD5 后写入 ClassIsland 的插件包缓存，重启时由 ClassIsland 自动安装。
     /// </summary>
-    public async Task<bool> DirectDownloadAndInstallAsync(string id, IProgress<double>? progress = null)
+    public async Task<bool> DirectDownloadAndInstallAsync(string id, IProgress<double>? progress = null, bool silent = false)
     {
         MarketplacePlugin? plugin = _plugins.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.Ordinal));
         if (plugin == null)
@@ -531,11 +615,17 @@ public sealed class MarketplaceService
             return false;
         }
 
-        StatusMessage = $"插件「{plugin.Name}」已下载并放入安装队列，重启 ClassIsland 后自动安装。";
-        Log(StatusMessage);
-        StateChanged?.Invoke(this, EventArgs.Empty);
-
-        await OfferRestartAsync(plugin.Name);
+        if (!silent)
+        {
+            StatusMessage = $"插件「{plugin.Name}」已下载并放入安装队列，重启 ClassIsland 后自动安装。";
+            Log(StatusMessage);
+            StateChanged?.Invoke(this, EventArgs.Empty);
+            await OfferRestartAsync(plugin.Name);
+        }
+        else
+        {
+            Log($"依赖「{plugin.Name}」已下载并放入安装队列。");
+        }
         return true;
     }
 

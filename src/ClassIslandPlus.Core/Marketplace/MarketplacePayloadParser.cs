@@ -224,7 +224,8 @@ public static class MarketplacePayloadParser
             GetString(element, "LocalDownloadChunkManifest"),
             GetString(element, "LocalReadmeUrl"),
             GetLong(element, "DownloadCount"),
-            GetLong(element, "StarsCount"));
+            GetLong(element, "StarsCount"),
+            SerializeDependencies(Get(manifest, "Dependencies")));
     }
 
     /// <summary>解析分块下载清单；无效时返回 null。</summary>
@@ -323,6 +324,36 @@ public static class MarketplacePayloadParser
         }
 
         return urls;
+    }
+
+    /// <summary>把依赖列表序列化为 ClassIsland 索引所需的 JSON 数组字符串。</summary>
+    private static string SerializeDependencies(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Array)
+        {
+            return "[]";
+        }
+
+        List<object> dependencies = [];
+        foreach (JsonElement item in element.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            string id = GetString(item, "Id");
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                continue;
+            }
+
+            JsonElement required = Get(item, "IsRequired");
+            bool isRequired = required.ValueKind != JsonValueKind.False;
+            dependencies.Add(new { Id = id, IsRequired = isRequired });
+        }
+
+        return JsonSerializer.Serialize(dependencies);
     }
 
     private static JsonElement Get(JsonElement element, string name)
