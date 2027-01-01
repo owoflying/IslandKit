@@ -6,24 +6,47 @@
     xmlns:fa="clr-namespace:FluentAvalonia.UI.Controls;assembly=FluentAvalonia"
     xmlns:cl="clr-namespace:ClassIslandPlus.ComponentLibrary"
     x:Name="Root">
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Margin="4,2,4,4">
-        <TextBlock Grid.Row="0"
-                   Text="按文件夹整理组件。组件默认按来源插件自动归类，也可以新建文件夹后用每条组件右侧的下拉框归类。"
-                   TextWrapping="Wrap"
-                   Opacity="0.8"
-                   FontSize="12"
-                   Margin="0,0,0,8" />
+    <UserControl.Styles>
+        <Style Selector="Border.comp-row">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="4" />
+        </Style>
+        <Style Selector="Border.comp-row:pointerover">
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+        </Style>
+        <Style Selector="Button.flat-tool">
+            <Setter Property="Padding" Value="6,4" />
+            <Setter Property="MinWidth" Value="30" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="Button.flat-tool:pointerover">
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+        </Style>
+        <Style Selector="Button.row-more">
+            <Setter Property="Padding" Value="6,3" />
+            <Setter Property="MinWidth" Value="28" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Opacity" Value="0.55" />
+        </Style>
+        <Style Selector="Button.row-more:pointerover">
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="TextBlock.glyph">
+            <Setter Property="FontFamily" Value="{x:Static ci:AppBase.FluentIconsFontFamily}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
 
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,6">
+    <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="2,2,2,2">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,6">
             <TextBox Grid.Column="0"
                      Watermark="搜索组件名称、描述、ID 或插件…"
                      Text="{Binding SearchText, Mode=TwoWay}" />
-            <TextBlock Grid.Column="1"
-                       Text="来源插件"
-                       VerticalAlignment="Center"
-                       Opacity="0.8"
-                       FontSize="12" />
-            <ComboBox Grid.Column="2"
+            <ComboBox Grid.Column="1"
                       MinWidth="150"
                       ItemsSource="{Binding Sources}"
                       SelectedItem="{Binding SelectedSource, Mode=TwoWay}"
@@ -37,161 +60,161 @@
                     </DataTemplate>
                 </ComboBox.ItemTemplate>
             </ComboBox>
+            <Button Grid.Column="2"
+                    Classes="flat-tool"
+                    Click="ReloadButton_OnClick"
+                    ToolTip.Tip="重新读取已注册的组件">
+                <TextBlock Classes="glyph" FontSize="16" Text="&#xE72C;" />
+            </Button>
         </Grid>
 
-        <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,6">
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,4">
             <TextBox Grid.Column="0"
-                     Watermark="新文件夹名称…"
-                     Text="{Binding NewFolderName, Mode=TwoWay}" />
+                     Watermark="新建文件夹…"
+                     Text="{Binding NewFolderName, Mode=TwoWay}"
+                     KeyDown="NewFolderBox_OnKeyDown" />
             <Button Grid.Column="1"
                     Content="新建文件夹"
                     Click="AddFolderButton_OnClick"
                     ToolTip.Tip="创建一个自定义文件夹，用来整理组件" />
-            <Button Grid.Column="2"
-                    Content="重新读取"
-                    Click="ReloadButton_OnClick"
-                    ToolTip.Tip="重新读取已注册的组件列表" />
+            <TextBlock Grid.Column="2"
+                       Text="{Binding StatusMessage}"
+                       IsVisible="{Binding HasStatus}"
+                       VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis"
+                       MaxWidth="260"
+                       FontSize="12"
+                       Opacity="0.75" />
         </Grid>
 
-        <TextBlock Grid.Row="3"
-                   Text="{Binding StatusMessage}"
-                   TextWrapping="Wrap"
-                   FontSize="12"
-                   Margin="0,0,0,6"
-                   Foreground="{DynamicResource SystemFillColorSuccessBrush}"
-                   IsVisible="{Binding HasStatus}" />
-
-        <Border Grid.Row="4"
-                CornerRadius="6"
-                BorderThickness="1"
-                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+        <ScrollViewer Grid.Row="2" Padding="0,2,0,2">
             <Panel>
-                <ScrollViewer Padding="2">
-                    <ItemsControl ItemsSource="{Binding Groups}" Margin="4">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Expander IsExpanded="{Binding IsExpanded, Mode=TwoWay}"
-                                          HorizontalAlignment="Stretch"
-                                          Margin="0,2,0,6"
-                                          Padding="0">
-                                    <Expander.Header>
-                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" MinWidth="220">
-                                            <TextBlock Grid.Column="0"
-                                                       Text="&#xE8B7;"
-                                                       FontFamily="{x:Static ci:AppBase.FluentIconsFontFamily}"
-                                                       FontSize="16"
-                                                       VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="1"
-                                                       Text="{Binding Name}"
+                <ItemsControl ItemsSource="{Binding Groups}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Expander IsExpanded="{Binding IsExpanded, Mode=TwoWay}"
+                                      HorizontalAlignment="Stretch"
+                                      Margin="0,0,0,2"
+                                      Padding="0">
+                                <Expander.Header>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" MinWidth="220">
+                                        <TextBlock Grid.Column="0"
+                                                   Classes="glyph"
+                                                   FontSize="16"
+                                                   Text="&#xE8B7;" />
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}"
                                                        FontSize="14"
                                                        FontWeight="SemiBold"
                                                        VerticalAlignment="Center"
                                                        TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Grid.Column="2"
-                                                       Text="{Binding SummaryText}"
-                                                       Opacity="0.7"
+                                            <TextBlock Text="{Binding Items.Count, StringFormat={}{0} 项}"
+                                                       Opacity="0.55"
                                                        FontSize="12"
-                                                       VerticalAlignment="Center"
-                                                       Margin="8,0,6,0" />
-                                        </Grid>
-                                    </Expander.Header>
-                                    <StackPanel>
-                                        <Grid IsVisible="{Binding IsCustom}"
-                                              ColumnDefinitions="*,Auto,Auto"
-                                              ColumnSpacing="6"
-                                              Margin="0,0,0,6">
-                                            <TextBox Grid.Column="0"
-                                                     Text="{Binding EditName, Mode=TwoWay}"
-                                                     Watermark="文件夹名称"
-                                                     MinHeight="30" />
-                                            <Button Grid.Column="1"
-                                                    Content="重命名"
-                                                    Click="RenameFolderButton_OnClick"
-                                                    ToolTip.Tip="保存这个文件夹的新名称" />
-                                            <Button Grid.Column="2"
-                                                    Content="删除"
-                                                    Click="DeleteFolderButton_OnClick"
-                                                    ToolTip.Tip="删除文件夹，其中的组件会恢复按插件自动归类（不会删除组件）" />
-                                        </Grid>
+                                                       VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <Button Grid.Column="2"
+                                                Classes="row-more"
+                                                IsVisible="{Binding IsCustom}"
+                                                Click="FolderMoreButton_OnClick"
+                                                ToolTip.Tip="文件夹操作">
+                                            <TextBlock Classes="glyph" FontSize="14" Text="&#xE712;" />
+                                        </Button>
+                                    </Grid>
+                                </Expander.Header>
+                                <StackPanel Margin="0,2,0,6">
+                                    <Grid IsVisible="{Binding IsRenaming}"
+                                          ColumnDefinitions="*,Auto,Auto"
+                                          ColumnSpacing="6"
+                                          Margin="8,0,0,6">
+                                        <TextBox Grid.Column="0"
+                                                 Text="{Binding EditName, Mode=TwoWay}"
+                                                 Watermark="文件夹名称"
+                                                 MinHeight="28"
+                                                 KeyDown="RenameBox_OnKeyDown" />
+                                        <Button Grid.Column="1" Content="保存" Click="CommitRenameButton_OnClick" />
+                                        <Button Grid.Column="2" Content="取消" Click="CancelRenameButton_OnClick" />
+                                    </Grid>
 
-                                        <TextBlock Text="{Binding EmptyFolderText}"
-                                                   IsVisible="{Binding IsEmpty}"
-                                                   Opacity="0.65"
-                                                   FontSize="12"
-                                                   TextWrapping="Wrap"
-                                                   Margin="2,2,2,8" />
+                                    <TextBlock Text="{Binding EmptyFolderText}"
+                                               IsVisible="{Binding IsEmpty}"
+                                               Opacity="0.6"
+                                               FontSize="12"
+                                               TextWrapping="Wrap"
+                                               Margin="8,2,8,4" />
 
-                                        <ItemsControl ItemsSource="{Binding Items}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Border Padding="8,8"
-                                                            Margin="2,2"
-                                                            CornerRadius="6"
-                                                            Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}">
-                                                        <Interaction.Behaviors>
-                                                            <ci:AdvancedManagedContextDragBehavior
-                                                                HorizontalDragThreshold="3"
-                                                                VerticalDragThreshold="3"
-                                                                PreviewOpacity="0.5"
-                                                                AllowDragFromDragThumbOnly="True"
-                                                                Context="{Binding ComponentInfo}" />
-                                                        </Interaction.Behaviors>
-                                                        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
-                                                            <ci:TouchDragThumb Grid.Column="0"
-                                                                               Width="20"
-                                                                               IsCompact="True"
-                                                                               IsExplicitVisible="True"
-                                                                               VerticalAlignment="Center"
-                                                                               ToolTip.Tip="拖动到主界面即可添加组件" />
-                                                            <fa:IconSourceElement Grid.Column="1"
-                                                                                  Width="28"
-                                                                                  Height="28"
-                                                                                  VerticalAlignment="Center"
-                                                                                  IconSource="{Binding IconSource}" />
-                                                            <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
-                                                                <TextBlock Text="{Binding Name}"
-                                                                           FontWeight="Medium"
-                                                                           TextTrimming="CharacterEllipsis" />
-                                                                <TextBlock Text="{Binding Description}"
-                                                                           Opacity="0.72"
-                                                                           FontSize="12"
-                                                                           TextWrapping="Wrap"
-                                                                           TextTrimming="CharacterEllipsis" />
-                                                                <TextBlock Text="{Binding SourceName}"
-                                                                           Opacity="0.55"
-                                                                           FontSize="11"
-                                                                           TextTrimming="CharacterEllipsis" />
-                                                            </StackPanel>
-                                                            <StackPanel Grid.Column="3" Spacing="4" VerticalAlignment="Center">
-                                                                <ComboBox MinWidth="130"
-                                                                          ItemsSource="{Binding FolderOptions}"
-                                                                          SelectedItem="{Binding SelectedFolder, Mode=TwoWay}"
-                                                                          ToolTip.Tip="选择这个组件要归类到的文件夹">
-                                                                    <ComboBox.ItemTemplate>
-                                                                        <DataTemplate>
-                                                                            <TextBlock Text="{Binding Name}" />
-                                                                        </DataTemplate>
-                                                                    </ComboBox.ItemTemplate>
-                                                                </ComboBox>
-                                                                <Button Content="添加"
-                                                                        IsVisible="{Binding ShowAddButton}"
-                                                                        HorizontalAlignment="Right"
-                                                                        Padding="12,4"
-                                                                        Click="ItemAddButton_OnClick"
-                                                                        ToolTip.Tip="把这个组件添加到当前编辑的位置" />
-                                                            </StackPanel>
-                                                        </Grid>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
-                                </Expander>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
+                                    <ItemsControl ItemsSource="{Binding Items}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Classes="comp-row"
+                                                        Padding="4,2"
+                                                        Margin="0,1"
+                                                        ToolTip.Tip="{Binding Description}"
+                                                        ContextRequested="ItemRow_ContextRequested">
+                                                    <Interaction.Behaviors>
+                                                        <ci:AdvancedManagedContextDragBehavior
+                                                            HorizontalDragThreshold="3"
+                                                            VerticalDragThreshold="3"
+                                                            PreviewOpacity="0.7"
+                                                            AllowDragFromDragThumbOnly="True"
+                                                            Context="{Binding ComponentInfo}">
+                                                            <ci:AdvancedManagedContextDragBehavior.PreviewTemplate>
+                                                                <DataTemplate>
+                                                                    <Border Background="{DynamicResource AcrylicBackgroundFillColorDefaultBrush}"
+                                                                            BorderBrush="{DynamicResource SurfaceStrokeColorDefaultBrush}"
+                                                                            BorderThickness="1"
+                                                                            CornerRadius="6"
+                                                                            Padding="8,4">
+                                                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                            <fa:IconSourceElement Width="20"
+                                                                                                  Height="20"
+                                                                                                  VerticalAlignment="Center"
+                                                                                                  IconSource="{Binding IconSource}" />
+                                                                            <TextBlock Text="{Binding Name}"
+                                                                                       VerticalAlignment="Center" />
+                                                                        </StackPanel>
+                                                                    </Border>
+                                                                </DataTemplate>
+                                                            </ci:AdvancedManagedContextDragBehavior.PreviewTemplate>
+                                                        </ci:AdvancedManagedContextDragBehavior>
+                                                    </Interaction.Behaviors>
+                                                    <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
+                                                        <ci:TouchDragThumb Grid.Column="0"
+                                                                           Width="20"
+                                                                           IsCompact="True"
+                                                                           IsExplicitVisible="True"
+                                                                           VerticalAlignment="Center"
+                                                                           ToolTip.Tip="拖动到主界面即可添加组件" />
+                                                        <fa:IconSourceElement Grid.Column="1"
+                                                                              Width="32"
+                                                                              Height="32"
+                                                                              VerticalAlignment="Center"
+                                                                              IconSource="{Binding IconSource}" />
+                                                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Name}"
+                                                                       FontWeight="Medium"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding Description}"
+                                                                       Opacity="0.68"
+                                                                       FontSize="12"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                        </StackPanel>
+                                                        <Button Grid.Column="3"
+                                                                Classes="row-more"
+                                                                Click="ItemMoreButton_OnClick"
+                                                                ToolTip.Tip="更多操作">
+                                                            <TextBlock Classes="glyph" FontSize="14" Text="&#xE712;" />
+                                                        </Button>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Expander>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 <TextBlock Text="{Binding EmptyText}"
                            IsVisible="{Binding IsEmpty}"
                            HorizontalAlignment="Center"
@@ -200,6 +223,13 @@
                            TextWrapping="Wrap"
                            Margin="16" />
             </Panel>
-        </Border>
+        </ScrollViewer>
+
+        <TextBlock Grid.Row="3"
+                   Text="{Binding HintText}"
+                   Opacity="0.6"
+                   FontSize="12"
+                   TextWrapping="Wrap"
+                   Margin="2,4,2,0" />
     </Grid>
 </UserControl>

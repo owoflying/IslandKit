@@ -214,16 +214,13 @@ public sealed class ComponentLibraryViewModel : INotifyPropertyChanged
             StatusMessage = $"已删除文件夹“{group.Name}”，其中的组件已恢复按插件自动归类。";
         }
     }
-
     public void CommitRename(ComponentLibraryGroupViewModel group)
     {
         if (!group.IsCustom)
         {
-            group.IsRenaming = false;
             return;
         }
 
-        group.IsRenaming = false;
         string name = group.EditName.Trim();
         if (name.Length == 0)
         {
@@ -245,7 +242,6 @@ public sealed class ComponentLibraryViewModel : INotifyPropertyChanged
     public void CancelRename(ComponentLibraryGroupViewModel group)
     {
         group.EditName = group.Name;
-        group.IsRenaming = false;
     }
 
     /// <summary>点击“添加”按钮：把组件加入当前目标列表（如果这个界面支持）。</summary>

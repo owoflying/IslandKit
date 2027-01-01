@@ -111,7 +111,7 @@ public sealed class ComponentLibraryGroupViewModel : INotifyPropertyChanged
         ? $"{Items.Count} 个组件 · 自定义文件夹"
         : $"{Items.Count} 个组件 · 按来源插件自动归类";
 
-    public string EmptyFolderText => "这个文件夹里还没有组件，可以用每条组件右侧的下拉框把它归类到这里。";
+    public string EmptyFolderText => "这个文件夹里还没有组件；右键组件，或点组件上的“⋯”，把它归类到这里。";
 
     public bool IsRenaming
     {
