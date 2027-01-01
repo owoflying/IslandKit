@@ -59,7 +59,13 @@ public static class DependencyInstallHooks
     /// 同步判断是否存在依赖：没有依赖时直接交回 ClassIsland 原生安装流程（不干扰它的
     /// 系统兼容性检查等逻辑）；有依赖时接管并异步显示选择窗口。
     /// </summary>
-    private static bool InstallPrefix(object __instance, string id)
+    /// <param name="__instance">ClassIsland 插件设置页实例。</param>
+    /// <param name="id">要安装的插件 ID。</param>
+    /// <param name="__result">
+    /// 原方法是 <c>async Task</c>；Harmony 跳过原方法时必须给出非 null 的 Task，
+    /// 否则 AsyncRelayCommand 会调用 AwaitAndThrowIfFailed(null) 抛出 NullReferenceException。
+    /// </param>
+    private static bool InstallPrefix(object __instance, string id, ref Task __result)
     {
         DependencyInstallService? service = _service;
         if (service == null || string.IsNullOrWhiteSpace(id))
@@ -83,8 +89,8 @@ public static class DependencyInstallHooks
             return true;
         }
 
-        // 异步显示选择窗口；原方法不再执行。
-        Dispatcher.UIThread.Post(() => _ = HandleAsync(service, id), DispatcherPriority.Background);
+        // 显示选择窗口并完成安装；用 __result 返回非 null 的 Task 给调用方，保持命令语义。
+        __result = HandleAsync(service, id) ?? Task.CompletedTask;
         return false;
     }
 

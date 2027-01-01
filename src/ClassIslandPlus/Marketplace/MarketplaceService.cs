@@ -156,7 +156,7 @@ public sealed class MarketplaceService
             return true;
         }
 
-        __result = service.RefreshAndLoadAsync(__instance);
+        __result = service.RefreshAndLoadAsync(__instance) ?? Task.CompletedTask;
         return false;
     }
 

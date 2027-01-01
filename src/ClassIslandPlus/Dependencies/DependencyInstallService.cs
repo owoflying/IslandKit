@@ -146,8 +146,8 @@ public sealed class DependencyInstallService
             return false;
         }
 
-        (bool confirmed, IReadOnlySet<string> selected) = await DependencySelectionWindow.ShowAsync(
-            items, id, DependencyInstallHooks.OpenPluginDetails);
+        (bool confirmed, IReadOnlySet<string> selected) = await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(
+            () => DependencySelectionWindow.ShowAsync(items, id, DependencyInstallHooks.OpenPluginDetails));
         if (!confirmed)
         {
             Log("用户取消了依赖选择窗口，安装未开始。");
