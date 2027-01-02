@@ -16,12 +16,14 @@ namespace ClassIslandPlus.ComponentLibrary;
 /// <summary>
 /// 补回旧版 ClassIsland 的「组件添加指示器」：拖动组件库组件到主界面组件栏时，
 /// 在会插入的两个组件之间亮起一根蓝色竖杆，表示松手后组件会插入到该位置。
-/// 跟随鼠标的「+ 添加」胶囊由 ClassIsland 自带的拖拽预览负责，本功能只负责定位竖杆。
 ///
 /// 通过 Harmony 给两套 <c>...DropHandler.Validate</c>（DragOver 时调用）加后置补丁，
-/// 按与原生 <c>GetTargetIndex</c> 相同的规则计算插入位置；竖杆直接作为目标
-/// ListBoxItem 的 Adorner，由 Avalonia 自行对齐到组件边缘，不会画到组件内部。
-/// 找不到关键 API 时降级为不生效。
+/// 按与原生 <c>GetTargetIndex</c> 相同的规则找出目标组件；竖杆用目标 ListBoxItem 的
+/// 单边 BorderBrush/BorderThickness 画在组件边缘，与组件处于同一平面、受滚动区域裁剪，
+/// 不会透出或跑到另一边。
+///
+/// 清理依赖：Drop/Execute/Leave 后置补丁、托管拖放 DragEnded 事件、以及 DragOver 超时兜底，
+/// 确保松手即隐藏。找不到关键 API 时降级为不生效。
 /// </summary>
 public static class DragInsertIndicatorHooks
 {
@@ -29,15 +31,14 @@ public static class DragInsertIndicatorHooks
     private const string EditModeHandlerTypeName = "ClassIsland.Controls.EditMode.EditableComponentsListBoxDropHandler";
     private const string SettingsHandlerTypeName = "ClassIsland.Views.SettingPages.ComponentsSettingsPageDropHandler";
 
-    /// <summary>最后一次 DragOver 时间；超过这个时间没有更新就自动隐藏。</summary>
     private const int AutoHideMs = 160;
 
     private static bool _installed;
-    private static Border? _indicator;
-    private static AdornerLayer? _layer;
-    private static Control? _adorned;
+    private static ListBoxItem? _marked;
+    private static bool _markedBefore;
     private static long _lastShown;
     private static DispatcherTimer? _timer;
+    private static readonly IBrush Blue = new SolidColorBrush(Color.Parse("#0078D4"));
 
     public static void Install()
     {
@@ -76,8 +77,7 @@ public static class DragInsertIndicatorHooks
 
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(60), DispatcherPriority.Background, (_, _) =>
         {
-            if (_indicator != null && _indicator.IsVisible &&
-                Environment.TickCount64 - _lastShown > AutoHideMs)
+            if (_marked != null && Environment.TickCount64 - _lastShown > AutoHideMs)
             {
                 Hide();
             }
@@ -100,17 +100,10 @@ public static class DragInsertIndicatorHooks
                 validate,
                 postfix: new HarmonyMethod(typeof(DragInsertIndicatorHooks), nameof(ValidatePostfix)));
 
-            foreach (string name in new[] { "Execute", "Drop", "Enter", "Leave", "Over" })
+            foreach (string name in new[] { "Execute", "Drop", "Leave" })
             {
                 MethodInfo? m = AccessTools.Method(handlerType, name);
-                if (m == null)
-                {
-                    continue;
-                }
-
-                // DragOver/Validate 负责显示；其余生命周期方法负责隐藏。
-                bool hideOnCall = !string.Equals(name, "Over", StringComparison.Ordinal);
-                if (hideOnCall && !string.Equals(name, "Enter", StringComparison.Ordinal))
+                if (m != null)
                 {
                     new Harmony("classislandplus.components." + harmonyId + "." + name.ToLowerInvariant()).Patch(
                         m,
@@ -181,21 +174,28 @@ public static class DragInsertIndicatorHooks
 
             if (listBox.ItemsSource is not System.Collections.IList items || items.Count == 0)
             {
-                ShowOnEdge(listBox, null, false);
+                ShowOnEdge(LastItem(listBox), false);
                 return;
             }
 
             Point position = e.GetPosition(listBox);
-            ListBoxItem? hovered = (listBox.GetVisualAt(position) as Control)?.FindAncestorOfType<ListBoxItem>();
-            if (hovered?.DataContext is ComponentSettings hoveredItem && items.IndexOf(hoveredItem) >= 0)
+            // 只有鼠标确实落在组件栏范围内才显示；范围外一律隐藏，避免跑到另一边。
+            if (position.X < 0 || position.Y < 0 ||
+                position.X > listBox.Bounds.Width || position.Y > listBox.Bounds.Height)
             {
-                // 与原生规则一致：鼠标在组件左半边 → 插到它前面；右半边 → 插到它后面。
-                bool before = e.GetPosition(hovered).X <= hovered.Bounds.Width / 2.0;
-                ShowOnEdge(listBox, hovered, before);
+                Hide();
                 return;
             }
 
-            ShowOnEdge(listBox, LastContainer(listBox), false);
+            ListBoxItem? hovered = (listBox.GetVisualAt(position) as Control)?.FindAncestorOfType<ListBoxItem>();
+            if (hovered?.DataContext is ComponentSettings hoveredItem && items.IndexOf(hoveredItem) >= 0)
+            {
+                bool before = e.GetPosition(hovered).X <= hovered.Bounds.Width / 2.0;
+                ShowOnEdge(hovered, before);
+                return;
+            }
+
+            ShowOnEdge(LastItem(listBox), false);
         }
         catch (Exception ex)
         {
@@ -203,12 +203,12 @@ public static class DragInsertIndicatorHooks
         }
     }
 
-    private static Control? LastContainer(ListBox listBox)
+    private static ListBoxItem? LastItem(ListBox listBox)
     {
-        Control? last = null;
+        ListBoxItem? last = null;
         foreach (object? item in listBox.Items)
         {
-            if (item != null && listBox.ContainerFromItem(item) is Control container)
+            if (item != null && listBox.ContainerFromItem(item) is ListBoxItem container)
             {
                 last = container;
             }
@@ -217,43 +217,28 @@ public static class DragInsertIndicatorHooks
         return last;
     }
 
-    /// <summary>把蓝杆贴到目标组件的左/右边缘，即两个组件之间的分界处。</summary>
-    private static void ShowOnEdge(ListBox listBox, Control? target, bool before)
+    /// <summary>用目标组件自身的单边边框画蓝杆，同平面且受滚动裁剪。</summary>
+    private static void ShowOnEdge(ListBoxItem? target, bool before)
     {
         try
         {
-            Border indicator = EnsureIndicator();
-            Control adorned = target ?? listBox;
-            AdornerLayer? layer = AdornerLayer.GetAdornerLayer(adorned);
-            if (layer == null)
+            if (target == null)
             {
                 Hide();
                 return;
             }
 
-            if (!ReferenceEquals(_layer, layer) || !ReferenceEquals(_adorned, adorned))
+            if (!ReferenceEquals(_marked, target) || _markedBefore != before)
             {
-                RemoveFromLayer();
-                _layer = layer;
-                _adorned = adorned;
-                AdornerLayer.SetAdornedElement(indicator, adorned);
-                AdornerLayer.SetIsClipEnabled(indicator, false);
-                if (!layer.Children.Contains(indicator))
-                {
-                    layer.Children.Add(indicator);
-                }
+                ClearMark();
+                _marked = target;
+                _markedBefore = before;
             }
 
-            // 直接由 AdornerLayer 对齐到目标组件边界：Left 或 Right，绝不落在组件内部。
-            indicator.HorizontalAlignment = target == null
-                ? Avalonia.Layout.HorizontalAlignment.Right
-                : before
-                    ? Avalonia.Layout.HorizontalAlignment.Left
-                    : Avalonia.Layout.HorizontalAlignment.Right;
-            indicator.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch;
-            indicator.Margin = new Thickness(-2, 2, -2, 2);
-            indicator.RenderTransform = null;
-            indicator.IsVisible = true;
+            target.BorderBrush = Blue;
+            target.BorderThickness = before
+                ? new Thickness(3, 0, 0, 0)
+                : new Thickness(0, 0, 3, 0);
             _lastShown = Environment.TickCount64;
         }
         catch (Exception ex)
@@ -262,59 +247,27 @@ public static class DragInsertIndicatorHooks
         }
     }
 
-    private static Border EnsureIndicator()
-    {
-        if (_indicator != null)
-        {
-            return _indicator;
-        }
-
-        _indicator = new Border
-        {
-            Width = 3,
-            CornerRadius = new CornerRadius(1.5),
-            Background = new SolidColorBrush(Color.Parse("#0078D4")),
-            IsHitTestVisible = false,
-            ZIndex = 100
-        };
-        return _indicator;
-    }
-
-    private static void RemoveFromLayer()
+    private static void ClearMark()
     {
         try
         {
-            if (_indicator != null && _layer != null && _layer.Children.Contains(_indicator))
-            {
-                _layer.Children.Remove(_indicator);
-            }
-        }
-        catch
-        {
-            // 移除失败不影响后续隐藏。
-        }
-    }
-
-    private static void Hide()
-    {
-        try
-        {
-            if (_indicator == null)
+            if (_marked == null)
             {
                 return;
             }
 
-            _indicator.IsVisible = false;
-            RemoveFromLayer();
-            AdornerLayer.SetAdornedElement(_indicator, null);
-            _layer = null;
-            _adorned = null;
+            _marked.ClearValue(TemplatedControl.BorderBrushProperty);
+            _marked.ClearValue(TemplatedControl.BorderThicknessProperty);
+            _marked = null;
         }
         catch (Exception ex)
         {
-            Log($"隐藏组件添加标记失败：{ex.Message}");
+            Log($"清除组件添加标记失败：{ex.Message}");
+            _marked = null;
         }
     }
+
+    private static void Hide() => ClearMark();
 
     private static void Log(string message)
     {

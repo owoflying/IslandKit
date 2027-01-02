@@ -212,6 +212,17 @@ public static class ComponentLibraryHooks
             {
                 target.Add(created);
             }
+
+            // 把焦点/选中项切换到刚新增的组件，方便立即编辑其设置。
+            try
+            {
+                vm?.GetType().GetProperty("SelectedComponentSettings")?.SetValue(vm, created);
+                vm?.GetType().GetProperty("SelectedComponentSettingsMain")?.SetValue(vm, created);
+            }
+            catch (Exception ex)
+            {
+                Log($"切换新增组件焦点失败：{ex.Message}");
+            }
         }
         catch (Exception ex)
         {
