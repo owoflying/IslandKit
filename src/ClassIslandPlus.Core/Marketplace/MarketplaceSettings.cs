@@ -8,7 +8,7 @@ public sealed class MarketplaceSettings
     /// <summary>当前配置结构版本。</summary>
     public int SchemaVersion { get; set; } = 1;
 
-    /// <summary>是否启用「替换内置插件市场」功能。默认关闭，由用户主动启用。</summary>
+    /// <summary>是否启用「网页插件源增强」（把 ccipx 注册为额外插件源并测速下载）。默认关闭，由用户主动启用。</summary>
     public bool Enabled { get; set; }
 
     /// <summary>安装方式。</summary>

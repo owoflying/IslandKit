@@ -17,13 +17,14 @@ using Microsoft.Extensions.Logging;
 namespace ClassIslandPlus.Marketplace;
 
 /// <summary>
-/// 插件市场增强服务：把 ClassIsland 内置插件市场的数据源替换为
-/// <c>https://ccipx.minisvc.com/about</c> 对应的网页插件市场，并提供安装回退流程。
+/// 插件市场增强服务：把 <c>https://ccipx.minisvc.com/about</c> 对应的网页插件市场
+/// 注册为额外的 ClassIsland 插件源（官方源保留），由 ClassIsland 自己合并多个源并渲染，
+/// 同时提供网站自带安装路径与下载回退流程。
 ///
 /// 设计要点（面向未来兼容）：
-/// - 不改 ClassIsland 的任何文件，只通过 Harmony 替换「刷新插件源」的实现，
-///   并把网页数据写成 ClassIsland 认识的标准 <c>index.v2.json</c>，之后仍由
-///   ClassIsland 自己的 <c>LoadPluginSource</c> 与设置页面渲染，界面与未来版本保持一致。
+/// - 不改 ClassIsland 的任何文件：网页插件源写成标准 <c>PluginsIndex/&lt;源ID&gt;/index.v2.json</c>，
+///   再通过 Harmony 把它加入 ClassIsland 的插件源列表，与官方源一起由 ClassIsland
+///   自己的 <c>LoadPluginSource</c> 合并；界面与未来版本保持一致。
 /// - 网站自带的 ClassIsland 安装方式（<c>classisland://app/plugin/install</c>）优先；
 ///   只有当确认是 ClassIsland 下载源或自带插件市场问题时，才回退到网站下载并自动安装。
 /// - 找不到任何关键 API 时降级为不生效并记录日志，绝不影响 ClassIsland 启动。
@@ -38,6 +39,9 @@ public sealed class MarketplaceService
 
     /// <summary>开源项目主页。</summary>
     public const string ProjectUrl = "https://github.com/MINIOpenSource/classisland-marketplace";
+
+    /// <summary>网页市场作为额外插件源时使用的源 ID（与官方 Default 源并列，不覆盖）。</summary>
+    public const string CcipxSourceId = "classislandplus.ccipx";
 
     private const string LogPrefix = "[IslandKit] ";
     private const string PluginMarketServiceTypeName = "ClassIsland.Services.PluginMarketService";
@@ -65,10 +69,13 @@ public sealed class MarketplaceService
     private bool _patchInstalled;
     private bool _uriHandlerInstalled;
     private bool _isRefreshing;
+    private bool _bypassRefresh;
     private IReadOnlyList<MarketplacePlugin> _plugins = [];
 
     public MarketplaceService(string configDirectory)
     {
+        _http.DefaultRequestHeaders.TryAddWithoutValidation(
+            "User-Agent", MarketplaceFetchPolicy.UserAgent);
         _store = new MarketplaceSettingsStore(Path.Combine(configDirectory, "Marketplace.json"));
         if (_store.LastError != null)
         {
@@ -86,7 +93,7 @@ public sealed class MarketplaceService
             // 日志服务不可用时仍然可以工作。
         }
 
-        _indexPath = Path.Combine(CommonDirectories.AppConfigPath, "PluginsIndex", "Default", "index.v2.json");
+        _indexPath = Path.Combine(CommonDirectories.AppConfigPath, "PluginsIndex", CcipxSourceId, "index.v2.json");
         _packageRoot = Path.Combine(CommonDirectories.AppCacheFolderPath, "PluginPackages");
         _cachePath = Path.Combine(configDirectory, "MarketplaceIndex.html.cache");
         _testEntriesPath = Path.Combine(configDirectory, "TestIndexEntries.json");
@@ -97,6 +104,12 @@ public sealed class MarketplaceService
     public MarketplaceSettingsStore Store => _store;
 
     public IReadOnlyList<MarketplacePlugin> Plugins => _plugins;
+
+    /// <summary>按插件 ID 查找网页市场的插件数据。</summary>
+    public MarketplacePlugin? FindPlugin(string id)
+    {
+        return _plugins.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.Ordinal));
+    }
 
     public string StatusMessage { get; private set; } = "";
 
@@ -125,7 +138,19 @@ public sealed class MarketplaceService
             }
             else
             {
-                Log("找不到内置插件市场的刷新方法，已跳过数据源替换。");
+                Log("找不到内置插件市场的刷新方法，已跳过插件源增强。");
+            }
+
+            MethodInfo? getIndexInfos = marketType == null ? null : AccessTools.Method(marketType, "GetIndexInfos");
+            if (getIndexInfos != null)
+            {
+                new Harmony("classislandplus.marketplace.sources").Patch(
+                    getIndexInfos,
+                    postfix: new HarmonyMethod(typeof(MarketplaceService), nameof(GetIndexInfosPostfix)));
+            }
+            else
+            {
+                Log("找不到内置插件源的枚举方法，网页插件源无法合并显示。");
             }
 
             _patchInstalled = true;
@@ -134,8 +159,8 @@ public sealed class MarketplaceService
 
             if (_store.IsEnabled)
             {
-                // 启用状态下，异步把网页数据写入本地索引，随后由 ClassIsland 自己加载。
-                _ = RefreshIndexAsync();
+                // 启用状态下，异步刷新网页插件源并重新加载全部插件源（与官方源合并）。
+                _ = RefreshAllSourcesAsync();
             }
         }
         catch (Exception ex)
@@ -145,13 +170,14 @@ public sealed class MarketplaceService
     }
 
     /// <summary>
-    /// Harmony 前缀：启用时用网页数据源替换内置插件源的刷新流程。
+    /// Harmony 前缀：启用时刷新网页插件源并顺手刷新官方源，最后重新加载全部插件源，
+    /// 使官方源与网页插件源合并生效（不再用单一源替换官方源）。
     /// 通过 <c>ref Task __result</c> 返回异步任务，保持原方法签名与调用方语义。
     /// </summary>
     private static bool RefreshPrefix(object __instance, ref Task __result)
     {
         MarketplaceService? service = Current;
-        if (service == null || !service._store.IsEnabled)
+        if (service == null || !service._store.IsEnabled || service._bypassRefresh)
         {
             return true;
         }
@@ -162,31 +188,91 @@ public sealed class MarketplaceService
 
     private static MarketplaceService? Current => IAppHost.TryGetService<MarketplaceService>();
 
+    /// <summary>
+    /// Harmony 后置补丁：把网页插件源加到源列表最前面，让官方源在其后加载，
+    /// 同一插件以官方源为准；网页源只补充官方源没有的插件。
+    /// 原生刷新会把每个源都当作 zip 下载，网页源不是 zip，因此在原生刷新期间跳过追加。
+    /// </summary>
+    private static void GetIndexInfosPostfix(ref IEnumerable<PluginIndexInfo> __result)
+    {
+        MarketplaceService? service = Current;
+        if (service == null || !service._store.IsEnabled || service._bypassRefresh)
+        {
+            return;
+        }
+
+        try
+        {
+            PluginIndexInfo ccipx = new()
+            {
+                Id = CcipxSourceId,
+                Url = SiteRoot + "/",
+                SelectedMirror = "github"
+            };
+            __result = new[] { ccipx }.Concat(__result ?? []);
+        }
+        catch (Exception ex)
+        {
+            service.Log($"追加网页插件源失败：{ex.Message}");
+        }
+    }
+
     private async Task RefreshAndLoadAsync(object marketService)
     {
         await RefreshIndexAsync();
 
-        // 更新「上次刷新时间」，避免内置服务每隔 7 天反复触发网络刷新。
+        // 同时刷新官方插件源（官方源保持启用，与网页源合并）。
         try
         {
-            object? settingsService = marketService.GetType().GetProperty("SettingsService")?.GetValue(marketService);
-            object? settings = settingsService?.GetType().GetProperty("Settings")?.GetValue(settingsService);
-            settings?.GetType().GetProperty("LastRefreshPluginSourceTime")?.SetValue(settings, DateTime.Now);
-            marketService.GetType().GetProperty("IsLoadingPluginSource")?.SetValue(marketService, false);
+            _bypassRefresh = true;
+            try
+            {
+                await ((IPluginMarketService)marketService).RefreshPluginSourceAsync();
+            }
+            finally
+            {
+                _bypassRefresh = false;
+            }
         }
         catch (Exception ex)
         {
-            Log($"更新刷新状态失败：{ex.Message}");
+            Log($"刷新官方插件源失败，继续使用已缓存数据：{ex.Message}");
         }
 
+        // 统一重新加载，确保两种插件源都进入 MergedPlugins。
         try
         {
-            ((IPluginMarketService)marketService).LoadPluginSource();
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                ((IPluginMarketService)marketService).LoadPluginSource();
+            });
         }
         catch (Exception ex)
         {
             Log($"重新加载插件源失败：{ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// 手动刷新：抓取网页插件源数据后重新加载全部插件源（与官方源合并）。
+    /// </summary>
+    public async Task<bool> RefreshAllSourcesAsync()
+    {
+        bool ok = await RefreshIndexAsync();
+        try
+        {
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                IPluginMarketService? market = IAppHost.TryGetService<IPluginMarketService>();
+                market?.LoadPluginSource();
+            });
+        }
+        catch (Exception ex)
+        {
+            Log($"重新加载插件源失败：{ex.Message}");
+        }
+
+        return ok;
     }
 
     /// <summary>从网页市场首页抓取并解析插件列表，写入 ClassIsland 的标准索引文件。</summary>
@@ -815,7 +901,7 @@ public sealed class MarketplaceService
                 ? await ClassIsland.Core.Helpers.UI.ContentDialogHelper.ShowConfirmationDialog(
                     "安装插件前的警告",
                     "警告：插件以 ClassIsland 的身份运行，可以访问本机文件、网络与系统资源。" +
-                    "请只安装您信任的插件。本功能由第三方开源项目 ClassIsland Marketplace (ccipx.minisvc.com) 提供数据，" +
+                    "请只安装您信任的插件。本功能由独立开源项目 ClassIsland Marketplace (ccipx.minisvc.com) 提供数据，" +
                     "IslandKit 与其作者不对插件内容、可用性、安全性或由此造成的任何损失负责。" +
                     Environment.NewLine + Environment.NewLine +
                     "安装后需要重启 ClassIsland 才会生效；重启会短暂关闭并重新打开应用。",
@@ -831,62 +917,63 @@ public sealed class MarketplaceService
     }
 
     /// <summary>
-    /// 回退流程：从网页市场下载 .cipx（优先用网站的分块下载，失败再用直链），
+    /// 回退流程：在多个候选源之间测速，从最快的可用源下载 .cipx，
     /// 校验 MD5 后写入 ClassIsland 的插件包缓存，重启时由 ClassIsland 自动安装。
+    /// 下载过程中显示下载源与进度弹窗，用户可取消。
     /// </summary>
     public async Task<bool> DirectDownloadAndInstallAsync(string id, IProgress<double>? progress = null, bool silent = false)
     {
-        MarketplacePlugin? plugin = _plugins.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.Ordinal));
+        MarketplacePlugin? plugin = FindPlugin(id);
         if (plugin == null)
         {
-            StatusMessage = $"网页插件市场中没有找到插件「{id}」。";
+            StatusMessage = $"网页插件源中没有找到插件「{id}」。";
             Log(StatusMessage);
             return false;
         }
 
-        string expectedMd5 = plugin.DownloadMd5;
-        byte[]? package = null;
-
-        if (!string.IsNullOrWhiteSpace(plugin.ChunkManifestPath))
+        PluginPackageDownloader? downloader = IAppHost.TryGetService<PluginPackageDownloader>();
+        if (downloader == null)
         {
-            try
-            {
-                package = await DownloadByChunkManifestAsync(plugin, progress);
-            }
-            catch (Exception ex)
-            {
-                Log($"网页分块下载失败，尝试直链：{ex.Message}");
-            }
-        }
-
-        if (package == null && !string.IsNullOrWhiteSpace(plugin.DownloadUrl))
-        {
-            try
-            {
-                package = await _http.GetByteArrayAsync(plugin.DownloadUrl);
-                progress?.Report(100);
-            }
-            catch (Exception ex)
-            {
-                StatusMessage = $"下载插件失败：{ex.Message}";
-                Log(StatusMessage);
-                return false;
-            }
-        }
-
-        if (package == null || package.Length == 0)
-        {
-            StatusMessage = "下载插件失败：没有可用的下载源。";
+            StatusMessage = "下载服务不可用，无法安装插件。";
             Log(StatusMessage);
             return false;
         }
 
-        if (!string.IsNullOrWhiteSpace(expectedMd5) &&
-            !string.Equals(ComputeMd5(package), expectedMd5, StringComparison.OrdinalIgnoreCase))
+        using DownloadProgressCenter.DownloadUiHandle? ui = DownloadProgressCenter.Instance.Add(
+            id,
+            string.IsNullOrWhiteSpace(plugin.Name) ? id : plugin.Name,
+            () => { });
+        CancellationTokenSource cancellation = new();
+        byte[] package;
+        try
         {
-            StatusMessage = $"插件「{plugin.Name}」的 MD5 校验失败，已取消安装（文件可能被篡改或下载不完整）。";
+            package = await downloader.DownloadAsync(
+                id,
+                plugin.DownloadUrl,
+                plugin.DownloadMd5,
+                plugin.ChunkManifestPath,
+                source => ui.SetSource("下载源：" + source),
+                (value, status) =>
+                {
+                    if (!double.IsNaN(value) && value >= 0)
+                    {
+                        progress?.Report(value);
+                    }
+
+                    ui.SetProgress(value, status);
+                },
+                cancellation.Token);
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"下载插件失败：{ex.Message}";
             Log(StatusMessage);
             return false;
+        }
+        finally
+        {
+            cancellation.Dispose();
+            ui?.Dispose();
         }
 
         try
@@ -904,6 +991,7 @@ public sealed class MarketplaceService
             return false;
         }
 
+        progress?.Report(100);
         if (!silent)
         {
             StatusMessage = $"插件「{plugin.Name}」已下载并放入安装队列，重启 ClassIsland 后自动安装。";
@@ -916,79 +1004,6 @@ public sealed class MarketplaceService
             Log($"依赖「{plugin.Name}」已下载并放入安装队列。");
         }
         return true;
-    }
-
-    private async Task<byte[]?> DownloadByChunkManifestAsync(MarketplacePlugin plugin, IProgress<double>? progress)
-    {
-        string manifestUrl = plugin.ChunkManifestPath.StartsWith("http", StringComparison.OrdinalIgnoreCase)
-            ? plugin.ChunkManifestPath
-            : SiteRoot + (plugin.ChunkManifestPath.StartsWith('/') ? "" : "/") + plugin.ChunkManifestPath;
-
-        string json = await _http.GetStringAsync(manifestUrl);
-        MarketplaceChunkManifest? manifest = MarketplacePayloadParser.ParseChunkManifest(json);
-        if (manifest == null)
-        {
-            return null;
-        }
-
-        IReadOnlyList<string> urls = MarketplacePayloadParser.ResolveChunkUrls(SiteRoot, manifestUrl, manifest.Chunks);
-        byte[][] buffers = new byte[urls.Count][];
-        int completed = 0;
-        using SemaphoreSlim semaphore = new(4);
-        Task[] tasks = urls.Select(async (url, index) =>
-        {
-            await semaphore.WaitAsync();
-            try
-            {
-                byte[] bytes = await _http.GetByteArrayAsync(url);
-                string? expected = manifest.ChunkMd5s != null && index < manifest.ChunkMd5s.Count
-                    ? manifest.ChunkMd5s[index]
-                    : null;
-                if (!string.IsNullOrWhiteSpace(expected) &&
-                    !string.Equals(ComputeMd5(bytes), expected, StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new InvalidDataException($"分块 {index} 的 MD5 校验失败。");
-                }
-
-                buffers[index] = bytes;
-            }
-            finally
-            {
-                int done = Interlocked.Increment(ref completed);
-                progress?.Report((double)done / urls.Count * 100);
-                semaphore.Release();
-            }
-        }).ToArray();
-
-        await Task.WhenAll(tasks);
-
-        int total = buffers.Sum(x => x.Length);
-        byte[] result = new byte[total];
-        int offset = 0;
-        foreach (byte[] buffer in buffers)
-        {
-            Buffer.BlockCopy(buffer, 0, result, offset, buffer.Length);
-            offset += buffer.Length;
-        }
-
-        if (manifest.TotalSize > 0 && result.Length != manifest.TotalSize)
-        {
-            throw new InvalidDataException($"下载文件大小 {result.Length} 与清单记录 {manifest.TotalSize} 不一致。");
-        }
-
-        string? overallMd5 = string.IsNullOrWhiteSpace(manifest.Md5) ? plugin.DownloadMd5 : manifest.Md5;
-        if (!string.IsNullOrWhiteSpace(overallMd5) &&
-            !string.Equals(ComputeMd5(result), overallMd5, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidDataException("合并后的插件包 MD5 校验失败。");
-        }
-
-        return result;
-    }
-
-    private static string ComputeMd5(byte[] data)
-    {
-        return Convert.ToHexString(MD5.HashData(data));
     }
 
     /// <summary>安装完成后询问是否立即重启（重启由 ClassIsland 自身完成）。</summary>

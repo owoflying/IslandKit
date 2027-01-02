@@ -15,7 +15,7 @@ namespace ClassIslandPlus.Dependencies;
 /// <summary>
 /// 依赖安装服务：读取 ClassIsland 插件市场中的依赖信息、构建依赖图、
 /// 展示选择窗口、按用户勾选触发下载，并监控下载结果。
-/// 只依赖公开的插件 SDK 接口，因此替换过的市场和原生市场都能工作。
+/// 只依赖公开的插件 SDK 接口，因此多源合并后的市场和原生市场都能工作。
 /// </summary>
 public sealed class DependencyInstallService
 {

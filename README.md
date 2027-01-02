@@ -10,8 +10,8 @@
 | --- | --- | --- |
 | 1 | **侧边栏管理** | 三态（显示 / 折叠 / 隐藏）管理设置侧边栏页面，按分组展示、搜索过滤、临时打开、恢复全部显示；本插件管理入口永远可见。 |
 | 2 | **组件库增强** | 组件搜索、按来源插件筛选、自定义文件夹与归类；原生风格的紧凑列表与小尺寸拖拽预览，作用于编辑模式抽屉和【组件】设置页。 |
-| 3 | **插件市场增强**（可选启用） | 把内置插件市场数据源替换为 [ccipx.minisvc.com](https://ccipx.minisvc.com/about)，带弱网缓存与分块下载；仅在启用时生效。 |
-| 4 | **依赖选择窗口** | 安装带依赖的插件时弹窗选择依赖，处理嵌套/循环/共享依赖、已安装去重、失败警告与详情页跳转；原生与替换过的市场均生效。 |
+| 3 | **插件市场增强**（可选启用） | 把 [ccipx.minisvc.com](https://ccipx.minisvc.com/about) 作为额外插件源与官方源合并；多下载源自动测速选最快、下载弹窗显示源与进度；仅在启用时生效。 |
+| 4 | **依赖选择窗口** | 安装带依赖的插件时弹窗选择依赖，处理嵌套/循环/共享依赖、已安装去重、失败警告与详情页跳转；多源合并后的市场与原生市场均生效。 |
 
 详细功能说明、免责声明与致谢见 [插件 README](src/ClassIslandPlus/README.md)。
 
@@ -50,7 +50,8 @@ ClassIsland 本体文件，也不会因接口变化导致启动失败。详见�
 
 - [ClassIsland](https://github.com/ClassIsland/ClassIsland) —— 本插件所增强的主程序。
 - [ClassIsland Marketplace](https://github.com/MINIOpenSource/classisland-marketplace)（GPL-3.0）——
-  功能 3 的数据源与分块下载服务。本项目仅读取其公开页面的插件索引数据；
+  功能 3 使用的额外插件数据源与分块下载服务。本项目仅读取其公开页面的插件索引数据
+  （该数据源自 ClassIsland 官方插件索引），并使用可识别的 User-Agent 礼貌访问；
   插件包来自各插件作者发布的地址，版权归各自作者所有。
 - [Lib.Harmony](https://github.com/pardeike/Harmony)、[Avalonia](https://avaloniaui.net/)、
   [FluentAvalonia](https://github.com/amwx/FluentAvalonia) 等依赖库。

@@ -45,14 +45,15 @@ public class Plugin : PluginBase
 
         ComponentLibraryHooks.Install(componentLibrary);
 
-        // 插件市场增强：可选启用，替换内置插件市场数据源为 ccipx 网页插件市场。
+        // 插件市场增强：可选启用，把 ccipx 网页市场注册为额外插件源，与官方源合并。
         MarketplaceService marketplace = new(configFolder);
         services.AddSingleton(marketplace);
         services.AddSettingsPage<MarketplaceSettingsPage>();
 
-        // 把插件下载切换为网页市场的分块下载通道（弱网下比 GitHub 直链稳定），
-        // 拦截的是内置市场服务，因此替换过/原生的市场都能生效。
-        MarketplaceDownloadService marketplaceDownload = new(configFolder);
+        // 多下载源测速、下载弹窗：拦截内置插件市场的下载请求，从最快的可用源下载。
+        PluginPackageDownloader packageDownloader = new(configFolder);
+        services.AddSingleton(packageDownloader);
+        MarketplaceDownloadService marketplaceDownload = new(configFolder, packageDownloader);
         services.AddSingleton(marketplaceDownload);
         marketplaceDownload.Install();
 

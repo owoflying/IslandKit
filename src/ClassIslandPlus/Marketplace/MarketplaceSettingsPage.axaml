@@ -15,11 +15,11 @@
 
             <controls:InfoBar IsOpen="True"
                               Severity="Warning"
-                              Title="第三方数据源与免责声明"
-                              Message="本功能会把 ClassIsland 内置插件市场的数据源替换为第三方网页插件市场 ccipx.minisvc.com。插件以 ClassIsland 的身份运行，可以访问本机文件、网络与系统资源；请只安装您信任的插件。IslandKit 及其作者、以及该网页市场项目均不对插件内容、可用性、安全性或由此造成的任何损失负责。安装后需要重启 ClassIsland 才会生效。" />
+                              Title="额外插件源与免责声明"
+                              Message="本功能会把网页插件市场 ccipx.minisvc.com 作为额外插件源，与 ClassIsland 官方插件源一起合并显示：官方源保留，网页源只补充官方源没有的插件，同一插件以官方源为准。插件以 ClassIsland 的身份运行，可以访问本机文件、网络与系统资源；请只安装您信任的插件。IslandKit 及其作者、以及该网页市场项目均不对插件内容、可用性、安全性或由此造成的任何损失负责。安装后需要重启 ClassIsland 才会生效。" />
 
-            <controls:SettingsExpander Header="启用插件市场替换"
-                                       Description="关闭时 ClassIsland 将恢复使用其官方插件源；本设置默认关闭。"
+            <controls:SettingsExpander Header="启用网页插件源增强"
+                                       Description="关闭时只使用 ClassIsland 官方插件源；本设置默认关闭。"
                                        IconSource="{ci:FluentIconSource &#xEA37;}">
                 <controls:SettingsExpander.Footer>
                     <ToggleSwitch IsChecked="{Binding IsEnabled, Mode=TwoWay}" />
@@ -49,7 +49,7 @@
                     <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Opacity="0.8" FontSize="12" />
                     <ProgressBar Value="{Binding Progress}" IsVisible="{Binding IsBusy}" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Content="刷新网页插件市场" Click="RefreshButton_OnClick" IsEnabled="{Binding !IsBusy}" />
+                        <Button Content="刷新网页插件源" Click="RefreshButton_OnClick" IsEnabled="{Binding !IsBusy}" />
                         <Button Content="打开网页插件市场" Click="OpenWebsiteButton_OnClick" />
                     </StackPanel>
                 </StackPanel>
@@ -63,7 +63,7 @@
                 <StackPanel Spacing="6">
                     <TextBlock Text="致谢与来源" FontSize="16" FontWeight="SemiBold" />
                     <TextBlock TextWrapping="Wrap" Opacity="0.85"
-                               Text="感谢 MINIOpenSource 的开源项目 ClassIsland Marketplace（GPL-3.0）提供网页插件市场与分块下载服务。本功能仅读取该网站公开页面的插件索引数据，插件包仍来自各插件作者发布的地址；插件版权归各自作者所有。" />
+                               Text="感谢 MINIOpenSource 的开源项目 ClassIsland Marketplace（GPL-3.0）提供网页插件市场与分块下载服务。本功能仅读取该网站公开页面的插件索引数据（其数据源自 ClassIsland 官方插件源），插件包仍来自各插件作者发布的地址；插件版权归各自作者所有。" />
                     <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12"
                                Text="{Binding AboutUrl, StringFormat=项目关于页：{0}}" />
                     <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12"

@@ -16,6 +16,9 @@ public enum MarketplaceFetchSource
 /// </summary>
 public static class MarketplaceFetchPolicy
 {
+    /// <summary>访问插件市场数据与下载资源时使用的 User-Agent，便于对方识别是本插件。</summary>
+    public const string UserAgent = "IslandKit/1.0.0.0 (+https://github.com/owoflying/IslandKit)";
+
     /// <summary>建议的尝试次数（含首次）。</summary>
     public const int MaxAttempts = 3;
 

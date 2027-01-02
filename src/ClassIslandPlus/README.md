@@ -35,22 +35,26 @@
 
 ### 3. 插件市场增强（可选启用）
 
-在【应用设置】→【IslandKit】→【插件市场增强】中启用后，把 ClassIsland 内置插件市场的数据源替换为网页插件市场 <https://ccipx.minisvc.com/about>：
+在【应用设置】→【IslandKit】→【插件市场增强】中启用后，把网页插件市场 <https://ccipx.minisvc.com/about> 注册为**额外的插件源**，与 ClassIsland 官方插件源一起合并显示：
 
-- **默认关闭**，需要用户主动开启；关闭后 ClassIsland 恢复使用官方插件源。
-- 数据源来自网页市场首页公开内嵌的插件索引（68+ 个插件，含版本、描述、下载量、MD5 与依赖信息），会被写成 ClassIsland 标准的 `PluginsIndex/Default/index.v2.json`，之后仍由 ClassIsland 自己的设置页渲染，因此界面与未来版本保持一致。
+- **默认关闭**，需要用户主动开启；关闭后只使用官方插件源。官方源始终保持启用，不会被替换或覆盖。
+- **多源合并**：网页源写成 ClassIsland 标准的 `PluginsIndex/classislandplus.ccipx/index.v2.json`，通过 Harmony 把它加入 ClassIsland 自己的插件源列表（`GetIndexInfos`），由 `LoadPluginSource` 合并多个源；同一插件以官方源为准，网页源只补充官方源没有的插件。之后仍由 ClassIsland 自己的设置页渲染，因此界面与未来版本保持一致。
+- 数据源来自网页市场首页公开内嵌的插件索引（68+ 个插件，含版本、描述、下载量、MD5 与依赖信息）。
 - **弱网稳健性**：数据获取与网页端的缓存思路对齐——网络请求带重试与指数退避，失败时回退到上次成功缓存的首页；网站已缓存的图标与 README 会异步下载到 `Cache/ClassIslandPlus/` 并在索引中指向本地文件，因此网络不稳定时插件名、图标与详情页仍可正常显示，不再依赖 GitHub raw 或远程 README。
+- **礼貌访问**：所有 HTTP 请求带可识别的 User-Agent `IslandKit/1.0.0.0 (+https://github.com/owoflying/IslandKit)`。
 - **安装方式**可选「自动（推荐）」「仅网站自带的 ClassIsland 安装方式」「网站下载并自动安装」。
   - 自动模式默认使用网站自带的安装方式；**只有确认失败原因是 ClassIsland 下载源或自带插件市场问题时**，才回退为从网站下载并自动安装。其它原因（网络故障、用户取消等）不会自动回退。
-  - 回退安装优先使用网站提供的分块下载（逐块 MD5 校验），失败时改用 GitHub 直链；最终校验整包 MD5 后写入 `Cache/PluginPackages/{id}.cipx`，重启 ClassIsland 时由它自己完成安装。
-  - **下载通道统一**：ClassIsland 内置市场（含「更新全部插件」）的 `RequestDownloadPlugin` 默认走 GitHub releases 直链，弱网/国内网络下经常失败。本插件会拦截该请求，改用网页端同款站内分块下载（带重试与逐块 MD5 校验），并复用 ClassIsland 自己的下载进度、重启标志与插件包缓存，因此原生界面与重启安装流程不变；找不到分块清单时才交回原生下载。**该下载通道替换只在启用「插件市场增强」时生效，使用原生插件市场时完全不干预其下载行为。**
+  - 回退安装会先测速再选择最快的下载源；最终校验整包 MD5 后写入 `Cache/PluginPackages/{id}.cipx`，重启 ClassIsland 时由它自己完成安装。
+  - **下载时自动测速选源**：ClassIsland 内置市场（含「更新全部插件」）的 `RequestDownloadPlugin` 默认走 GitHub releases 直链，弱网/国内网络下经常失败。启用增强后拦截该请求，在「ccipx 网页市场分块通道」「插件原始地址」「GitHub 镜像」多个候选源之间并发测速（各取 64KB 采样），从最快的可用源下载，失败按速度顺序回退；复用 ClassIsland 自己的下载进度、重启标志与插件包缓存，原生界面与重启安装流程不变。
+  - **下载弹窗**：下载时弹出窗口显示当前插件、正在使用的下载源与实时进度（分块显示已完成数量，直链显示已下载/总大小），可点击「取消下载」取消；多个插件同时下载时汇总在同一弹窗里逐项显示。
+  - **该下载增强只在启用「插件市场增强」时生效，使用原生插件市场时完全不干预其下载行为。**
 - 首次安装会弹出**免责声明与警告**：插件以 ClassIsland 身份运行、可访问本机资源；IslandKit 与网页市场项目不对插件内容、安全性或由此造成的损失负责；安装需重启，立即重启会短暂关闭应用。
 - **致谢与来源**：感谢 [MINIOpenSource / ClassIsland Marketplace](https://github.com/MINIOpenSource/classisland-marketplace)（GPL-3.0）提供网页插件市场与分块下载服务。插件包来自各插件作者发布的地址，版权归各自作者所有。
 - 设置保存在 `Marketplace.json`（SchemaVersion 1），损坏时备份为 `.corrupt` 并恢复默认；运行日志见同目录的 `Marketplace.log`。
 
 ### 4. 插件依赖选择窗口
 
-通过 Harmony 拦截 ClassIsland 内置插件市场的安装命令，因此**替换过的市场和原生插件市场都能生效**：
+通过 Harmony 拦截 ClassIsland 内置插件市场的安装命令，因此**多源合并后的市场和原生插件市场都能生效**：
 
 - 安装带依赖的插件时弹出选择窗口，列出全部依赖（支持依赖的依赖，自动处理循环依赖与超深依赖链）。
 - **必选依赖**（未安装）默认勾选；取消勾选仍可继续安装，但会弹出「主插件可能无法使用」的警告。
@@ -66,7 +70,9 @@
 - 面向 ClassIsland 2.1.0.0 开发，插件 API 版本 2.1.0.0。
 - 隐藏/折叠通过反射修改 `SettingsPageInfo` 的 `HideDefault` 与 `GroupId` 实现，不注销页面。未来版本若侧边栏机制变化，会降级为不生效，而不会导致应用崩溃。
 - 组件库增强通过 Harmony 在 `EditModeView.OpenComponentsLibDrawer` 与 `ComponentsSettingsPage` 的构造后替换这两个界面的组件库内容；找不到对应方法时会跳过增强并记录日志，不影响 ClassIsland 与插件其余功能。
-- 插件市场增强通过 Harmony 前缀替换 `PluginMarketService.RefreshPluginSourceAsync`，只写标准 `index.v2.json`（包含插件依赖信息），不修改 ClassIsland 的界面与文件；找不到关键 API 或未来接口变化时降级为不生效并记录日志。网站自带安装路径 `classisland://app/plugin/install` 若未来由 ClassIsland 内置，则直接复用自带流程。
+- 插件市场增强通过 Harmony 前缀接管 `PluginMarketService.RefreshPluginSourceAsync`（刷新网页源后仍会调用原生刷新官方源），并用后置补丁把网页源加入 `GetIndexInfos()`；只写标准 `index.v2.json`（包含插件依赖信息），不修改 ClassIsland 的界面与文件；找不到关键 API 或未来接口变化时降级为不生效并记录日志。网站自带安装路径 `classisland://app/plugin/install` 若未来由 ClassIsland 内置，则直接复用自带流程。
+- 下载增强拦截的是 `PluginMarketService.RequestDownloadPlugin(string)`；测速选源、下载弹窗与原生下载进度对象解耦，未来接口变化时交回原生流程，不影响安装。
+- 所有网络请求统一带可识别的 User-Agent，便于网页市场项目方识别与统计。
 - 依赖选择窗口拦截的是 `PluginsSettingsPage.InstallPlugin(string)` 安装命令本身；未来若该方法更名，会跳过增强，安装仍按原生流程进行。
 - 侧边栏重建后，选中项的恢复会等待菜单项完成实体化，避免 FluentAvalonia `NavigationView` 选择指示器自投递循环造成界面无响应。
 

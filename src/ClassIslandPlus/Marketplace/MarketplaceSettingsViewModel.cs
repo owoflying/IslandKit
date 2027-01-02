@@ -26,7 +26,7 @@ public sealed class MarketplaceSettingsViewModel : INotifyPropertyChanged
 
     public string ProjectUrl => MarketplaceService.ProjectUrl;
 
-    public string PluginCountText => $"当前已从网页市场读取 {_service.Plugins.Count} 个插件。";
+    public string PluginCountText => $"当前已从网页插件源读取 {_service.Plugins.Count} 个插件（与官方源合并显示）。";
 
     public string StatusMessage
     {
@@ -91,7 +91,8 @@ public sealed class MarketplaceSettingsViewModel : INotifyPropertyChanged
             }
             else
             {
-                StatusMessage = "已关闭替换内置插件市场。ClassIsland 会在下次刷新时恢复使用官方插件源。";
+                StatusMessage = "已关闭网页插件源增强。ClassIsland 会在下次刷新时只使用官方插件源。";
+                _ = _service.RefreshAllSourcesAsync();
             }
         }
     }
@@ -144,7 +145,7 @@ public sealed class MarketplaceSettingsViewModel : INotifyPropertyChanged
         StatusMessage = "正在从网页插件市场读取数据…";
         try
         {
-            bool ok = await _service.RefreshIndexAsync();
+            bool ok = await _service.RefreshAllSourcesAsync();
             StatusMessage = ok
                 ? $"刷新成功：{_service.StatusMessage}"
                 : $"刷新失败：{_service.StatusMessage}";
