@@ -45,6 +45,7 @@ public class Plugin : PluginBase
         sidebar.ApplyToRegistry();
 
         ComponentLibraryHooks.Install(componentLibrary);
+        DragInsertIndicatorHooks.Install();
 
         // 已安装插件文件夹：自定义文件夹、归类与筛选都在【插件】界面的「已安装」页签工具条里。
         InstalledPluginFolderService pluginFolders = new(configFolder);

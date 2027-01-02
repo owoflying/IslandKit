@@ -40,7 +40,37 @@ public class ComponentLibrarySettingsStoreTests : IDisposable
 
         Assert.Empty(store.GetFolders());
         Assert.Null(store.GetAssignedFolderId("anything"));
+        Assert.True(store.Enabled);
         Assert.Null(store.LastError);
+    }
+
+    [Fact]
+    public void Enabled_switch_persists_and_does_not_change_folders()
+    {
+        ComponentLibrarySettingsStore store = NewStore();
+        string? folderId = store.AddFolder("常用");
+        Assert.NotNull(folderId);
+
+        store.Enabled = false;
+        Assert.False(store.Enabled);
+
+        ComponentLibrarySettingsStore reloaded = NewStore();
+        Assert.False(reloaded.Enabled);
+        Assert.Single(reloaded.GetFolders());
+        Assert.Equal("常用", reloaded.GetFolders()[0].Name);
+
+        reloaded.Enabled = true;
+        Assert.True(NewStore().Enabled);
+    }
+
+    [Fact]
+    public void Corrupt_file_falls_back_to_enabled()
+    {
+        File.WriteAllText(FilePath, "{ broken json");
+        ComponentLibrarySettingsStore store = NewStore();
+
+        Assert.True(store.Enabled);
+        Assert.NotNull(store.LastError);
     }
 
     [Fact]

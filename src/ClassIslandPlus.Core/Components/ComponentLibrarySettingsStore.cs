@@ -21,6 +21,7 @@ public sealed class ComponentLibrarySettingsStore
     private readonly string _backupPath;
     private readonly List<ComponentFolderDefinition> _folders = [];
     private readonly Dictionary<string, string> _assignments = new(StringComparer.Ordinal);
+    private bool _enabled = true;
 
     public ComponentLibrarySettingsStore(string filePath)
     {
@@ -35,6 +36,36 @@ public sealed class ComponentLibrarySettingsStore
 
     /// <summary>设置发生改变后触发。</summary>
     public event EventHandler? Changed;
+
+    /// <summary>是否启用组件库增强。默认开启。</summary>
+    public bool Enabled
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _enabled;
+            }
+        }
+        set
+        {
+            bool changed;
+            lock (_gate)
+            {
+                changed = _enabled != value;
+                _enabled = value;
+                if (changed)
+                {
+                    Save();
+                }
+            }
+
+            if (changed)
+            {
+                Changed?.Invoke(this, EventArgs.Empty);
+            }
+        }
+    }
 
     /// <summary>按创建顺序返回文件夹。</summary>
     public IReadOnlyList<ComponentFolderDefinition> GetFolders()
@@ -229,6 +260,7 @@ public sealed class ComponentLibrarySettingsStore
             LastError = null;
             _folders.Clear();
             _assignments.Clear();
+            _enabled = true;
             if (!File.Exists(_filePath))
             {
                 return;
@@ -245,6 +277,7 @@ public sealed class ComponentLibrarySettingsStore
                 }
 
                 HashSet<string> ids = new(StringComparer.Ordinal);
+                _enabled = settings.Enabled;
                 foreach (ComponentFolderDefinition folder in settings.Folders ?? [])
                 {
                     if (folder == null || string.IsNullOrWhiteSpace(folder.Id) ||
@@ -271,6 +304,7 @@ public sealed class ComponentLibrarySettingsStore
             {
                 _folders.Clear();
                 _assignments.Clear();
+                _enabled = true;
                 LastError = $"读取组件库文件夹设置失败，已回退为按插件自动归类：{ex.Message}";
                 TryBackupCorruptFile();
             }
@@ -293,6 +327,7 @@ public sealed class ComponentLibrarySettingsStore
                 ComponentLibrarySettings settings = new()
                 {
                     SchemaVersion = ComponentLibrarySettings.CurrentSchemaVersion,
+                    Enabled = _enabled,
                     Folders = _folders
                         .Select(x => new ComponentFolderDefinition { Id = x.Id, Name = x.Name })
                         .ToList(),

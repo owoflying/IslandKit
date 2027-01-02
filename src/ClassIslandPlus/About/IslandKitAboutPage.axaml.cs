@@ -2,6 +2,7 @@ using Avalonia.Interactivity;
 using ClassIsland.Core.Abstractions.Controls;
 using ClassIsland.Core.Attributes;
 using ClassIsland.Core.Enums.SettingsWindow;
+using ClassIslandPlus.ComponentLibrary;
 using ClassIslandPlus.Core.Sidebar;
 using ClassIslandPlus.Marketplace;
 
@@ -16,13 +17,14 @@ namespace ClassIslandPlus.About;
     SettingsPageCategory.External)]
 public partial class IslandKitAboutPage : SettingsPageBase
 {
-    public IslandKitAboutPage(MarketplaceService service)
+    public IslandKitAboutPage(MarketplaceService service, ComponentLibraryService componentLibrary)
     {
         InitializeComponent();
-        DataContext = new MarketplaceSettingsViewModel(service);
+        DataContext = new IslandKitSettingsViewModel(service, componentLibrary);
     }
 
-    private MarketplaceSettingsViewModel? ViewModel => DataContext as MarketplaceSettingsViewModel;
+    private MarketplaceSettingsViewModel? ViewModel =>
+        (DataContext as IslandKitSettingsViewModel)?.Marketplace;
 
     private void RefreshButton_OnClick(object? sender, RoutedEventArgs e)
     {

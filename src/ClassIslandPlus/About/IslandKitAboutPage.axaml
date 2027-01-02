@@ -39,6 +39,22 @@
             <Border CornerRadius="6" BorderThickness="1"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                     Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" Padding="12">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="组件库增强" FontSize="16" FontWeight="SemiBold" />
+                    <controls:SettingsExpander Header="启用组件库增强"
+                                               Description="组件搜索、按来源插件筛选、自定义文件夹与归类，以及拖动时的蓝色「+ 添加」插入指示器。默认开启。"
+                                               IconSource="{ci:FluentIconSource &#xE8B7;}">
+                        <controls:SettingsExpander.Footer>
+                            <ToggleSwitch IsChecked="{Binding ComponentLibraryEnabled, Mode=TwoWay}" />
+                        </controls:SettingsExpander.Footer>
+                    </controls:SettingsExpander>
+                    <TextBlock Text="{Binding ComponentLibraryStatusText}" TextWrapping="Wrap" Opacity="0.75" FontSize="12" />
+                </StackPanel>
+            </Border>
+
+            <Border CornerRadius="6" BorderThickness="1"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" Padding="12">
                 <StackPanel Spacing="10">
                     <TextBlock Text="插件市场增强设置" FontSize="16" FontWeight="SemiBold" />
 
@@ -49,7 +65,7 @@
                                                Description="关闭时只使用 ClassIsland 官方插件源；本设置默认关闭。"
                                                IconSource="{ci:FluentIconSource &#xEA37;}">
                         <controls:SettingsExpander.Footer>
-                            <ToggleSwitch IsChecked="{Binding IsEnabled, Mode=TwoWay}" />
+                            <ToggleSwitch IsChecked="{Binding Marketplace.IsEnabled, Mode=TwoWay}" />
                         </controls:SettingsExpander.Footer>
                     </controls:SettingsExpander>
 
@@ -57,7 +73,7 @@
                                                Description="自动：优先使用网站自带的 ClassIsland 安装方式；确认失败原因为 ClassIsland 下载源或自带插件市场问题时，改为从网站下载并自动安装。"
                                                IconSource="{ci:FluentIconSource &#xE896;}">
                         <controls:SettingsExpander.Footer>
-                            <ComboBox MinWidth="220" SelectedIndex="{Binding InstallModeIndex, Mode=TwoWay}">
+                            <ComboBox MinWidth="220" SelectedIndex="{Binding Marketplace.InstallModeIndex, Mode=TwoWay}">
                                 <ComboBoxItem Content="自动（推荐）" />
                                 <ComboBoxItem Content="仅网站自带的 ClassIsland 安装方式" />
                                 <ComboBoxItem Content="网站下载并自动安装" />
@@ -66,11 +82,11 @@
                     </controls:SettingsExpander>
 
                     <StackPanel Spacing="6">
-                        <TextBlock Text="{Binding PluginCountText}" Opacity="0.8" />
-                        <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Opacity="0.8" FontSize="12" />
-                        <ProgressBar Value="{Binding Progress}" IsVisible="{Binding IsBusy}" />
+                        <TextBlock Text="{Binding Marketplace.PluginCountText}" Opacity="0.8" />
+                        <TextBlock Text="{Binding Marketplace.StatusMessage}" TextWrapping="Wrap" Opacity="0.8" FontSize="12" />
+                        <ProgressBar Value="{Binding Marketplace.Progress}" IsVisible="{Binding Marketplace.IsBusy}" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Content="刷新网页插件源" Click="RefreshButton_OnClick" IsEnabled="{Binding !IsBusy}" />
+                            <Button Content="刷新网页插件源" Click="RefreshButton_OnClick" IsEnabled="{Binding !Marketplace.IsBusy}" />
                             <Button Content="打开网页插件市场" Click="OpenWebsiteButton_OnClick" />
                         </StackPanel>
                     </StackPanel>

@@ -79,7 +79,7 @@ public static class ComponentLibraryHooks
         try
         {
             ComponentLibraryService? service = _service ?? IAppHost.TryGetService<ComponentLibraryService>();
-            if (service == null || __instance is not Control)
+            if (service == null || !service.Store.Enabled || __instance is not Control)
             {
                 return;
             }
@@ -99,7 +99,7 @@ public static class ComponentLibraryHooks
                 viewModel.GetType().GetProperty("TargetComponentsList")?.GetValue(viewModel) as IList<ComponentSettings>;
             view.SetAddAction(targetList == null
                 ? null
-                : info => targetList.Add(CreateComponentSettings(info)));
+                : info => AddAfterSelection(viewModel, targetList, info));
 
             viewModel.GetType().GetProperty("MainDrawerContent")?.SetValue(viewModel, view);
         }
@@ -120,7 +120,7 @@ public static class ComponentLibraryHooks
             }
 
             ComponentLibraryService? service = _service ?? IAppHost.TryGetService<ComponentLibraryService>();
-            if (service == null)
+            if (service == null || !service.Store.Enabled)
             {
                 return;
             }
@@ -139,10 +139,12 @@ public static class ComponentLibraryHooks
             view.Attach(service);
             view.SetAddAction(info =>
             {
-                object? command = page.GetType()
-                    .GetProperty("AddSelectedComponentToMainLinesCommand")?
-                    .GetValue(page);
-                (command as System.Windows.Input.ICommand)?.Execute(info);
+                object? vm = page.GetType().GetProperty("ViewModel")?.GetValue(page);
+                IList<ComponentSettings>? target = ResolveSettingsPageTargetList(vm);
+                if (target != null)
+                {
+                    AddAfterSelection(vm, target, info);
+                }
             });
 
             libraryTab.Content = view;
@@ -150,6 +152,70 @@ public static class ComponentLibraryHooks
         catch (Exception ex)
         {
             Log($"增强【组件】设置页的组件库失败：{ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// 【组件】设置页的「+」目标列表：与原生 AddSelectedComponentToMainLinesCommand 一致。
+    /// </summary>
+    private static IList<ComponentSettings>? ResolveSettingsPageTargetList(object? vm)
+    {
+        try
+        {
+            object? line = vm?.GetType().GetProperty("SelectedMainWindowLineSettings")?.GetValue(vm);
+            object? children = line?.GetType().GetProperty("Children")?.GetValue(line);
+            if (children is IList<ComponentSettings> list)
+            {
+                return list;
+            }
+
+            // 回退到第一行的 Children。
+            object? componentsService = vm?.GetType().GetProperty("ComponentsService")?.GetValue(vm);
+            object? current = componentsService?.GetType().GetProperty("CurrentComponents")?.GetValue(componentsService);
+            object? lines = current?.GetType().GetProperty("Lines")?.GetValue(current);
+            if (lines is System.Collections.IEnumerable enumerable)
+            {
+                foreach (object? l in enumerable)
+                {
+                    if (l?.GetType().GetProperty("Children")?.GetValue(l) is IList<ComponentSettings> first)
+                    {
+                        return first;
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Log($"解析组件设置页目标列表失败：{ex.Message}");
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// 把组件添加到当前选中组件的后面；没有选中组件时追加到列表末尾。
+    /// 与原生逻辑一致地初始化组件设置，避免新组件缺少设置对象。
+    /// </summary>
+    private static void AddAfterSelection(object? vm, IList<ComponentSettings> target, ComponentInfo info)
+    {
+        try
+        {
+            ComponentSettings created = CreateComponentSettings(info);
+            object? selected = vm?.GetType().GetProperty("SelectedComponentSettings")?.GetValue(vm)
+                               ?? vm?.GetType().GetProperty("SelectedComponentSettingsMain")?.GetValue(vm);
+            int index = selected is ComponentSettings settings ? target.IndexOf(settings) : -1;
+            if (index >= 0 && index < target.Count - 1)
+            {
+                target.Insert(index + 1, created);
+            }
+            else
+            {
+                target.Add(created);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log($"添加组件失败：{ex.Message}");
         }
     }
 

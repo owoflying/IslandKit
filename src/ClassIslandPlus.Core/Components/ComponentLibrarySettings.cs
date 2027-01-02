@@ -18,6 +18,9 @@ public sealed class ComponentLibrarySettings
     /// <summary>设置格式版本，用于将来迁移旧配置。</summary>
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
 
+    /// <summary>是否启用组件库增强（搜索、来源筛选、文件夹归类与添加指示器）。默认开启。</summary>
+    public bool Enabled { get; set; } = true;
+
     /// <summary>用户创建的文件夹，按创建顺序排列。</summary>
     public List<ComponentFolderDefinition> Folders { get; set; } = [];
 
