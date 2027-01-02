@@ -14,6 +14,9 @@ public static class SidebarPolicy
     /// <summary>本插件插件市场增强设置页的 ID。</summary>
     public const string MarketplacePageId = "classislandplus.marketplace";
 
+    /// <summary>本插件已安装插件文件夹设置页的 ID。</summary>
+    public const string PluginFoldersPageId = "classislandplus.pluginfolders";
+
     /// <summary>本插件增强页面所属的独立分组 ID。</summary>
     public const string PlusGroupId = "classislandplus.group";
 
@@ -27,7 +30,8 @@ public static class SidebarPolicy
     public static readonly string[] GroupedPageIds =
     [
         ComponentLibraryPageId,
-        MarketplacePageId
+        MarketplacePageId,
+        PluginFoldersPageId
     ];
 
     /// <summary>判断某个页面是否是本插件的增强页面（归入独立分组）。</summary>

@@ -5,6 +5,7 @@ using ClassIsland.Core.Extensions.Registry;
 using ClassIslandPlus.ComponentLibrary;
 using ClassIslandPlus.Dependencies;
 using ClassIslandPlus.Marketplace;
+using ClassIslandPlus.PluginFolders;
 using ClassIslandPlus.Sidebar;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -44,6 +45,12 @@ public class Plugin : PluginBase
         sidebar.ApplyToRegistry();
 
         ComponentLibraryHooks.Install(componentLibrary);
+
+        // 已安装插件文件夹：自定义文件夹、归类，并在【插件】的「已安装」页签里按文件夹筛选。
+        InstalledPluginFolderService pluginFolders = new(configFolder);
+        services.AddSingleton(pluginFolders);
+        services.AddSettingsPage<InstalledPluginFoldersSettingsPage>();
+        InstalledPluginFolderHooks.Install(pluginFolders);
 
         // 插件市场增强：可选启用，把 ccipx 网页市场注册为额外插件源，与官方源合并。
         MarketplaceService marketplace = new(configFolder);

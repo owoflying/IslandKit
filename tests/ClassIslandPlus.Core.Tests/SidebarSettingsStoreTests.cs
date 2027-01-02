@@ -254,6 +254,7 @@ public class SidebarSettingsStoreTests : IDisposable
     {
         Assert.True(SidebarPolicy.IsGroupedPage(SidebarPolicy.ComponentLibraryPageId));
         Assert.True(SidebarPolicy.IsGroupedPage(SidebarPolicy.MarketplacePageId));
+        Assert.True(SidebarPolicy.IsGroupedPage(SidebarPolicy.PluginFoldersPageId));
         Assert.False(SidebarPolicy.IsGroupedPage(SidebarPolicy.OwnPageId));
         Assert.False(SidebarPolicy.IsGroupedPage("advanced"));
         Assert.False(SidebarPolicy.IsGroupedPage(""));

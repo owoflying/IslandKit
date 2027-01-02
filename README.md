@@ -12,6 +12,7 @@
 | 2 | **组件库增强** | 组件搜索、按来源插件筛选、自定义文件夹与归类；原生风格的紧凑列表与小尺寸拖拽预览，作用于编辑模式抽屉和【组件】设置页。 |
 | 3 | **插件市场增强**（可选启用） | 把 [ccipx.minisvc.com](https://ccipx.minisvc.com/about) 作为额外插件源与官方源合并；多下载源自动测速选最快、下载弹窗显示源与进度；仅在启用时生效。 |
 | 4 | **依赖选择窗口** | 安装带依赖的插件时弹窗选择依赖，处理嵌套/循环/共享依赖、已安装去重、失败警告与详情页跳转；多源合并后的市场与原生市场均生效。 |
+| 5 | **已安装插件文件夹** | 给已安装的插件自定义文件夹归类；在【插件】的「已安装」页签按文件夹筛选，与原生搜索同时生效。 |
 
 详细功能说明、免责声明与致谢见 [插件 README](src/ClassIslandPlus/README.md)。
 
@@ -20,7 +21,7 @@
 ```
 src/ClassIslandPlus.Core/      纯逻辑层（net8.0，不依赖 ClassIsland 运行时，可单测）
 src/ClassIslandPlus/           插件层（net8.0-windows，Avalonia UI + Harmony 接入）
-tests/ClassIslandPlus.Core.Tests/   xunit 单元测试（90 项）
+tests/ClassIslandPlus.Core.Tests/   xunit 单元测试（111 项）
 tests/DependencyTestPlugin/    功能 4 的实例测试插件（空功能，含混合依赖图）
 ```
 
