@@ -2,6 +2,7 @@ using System.IO;
 using ClassIsland.Core.Abstractions;
 using ClassIsland.Core.Attributes;
 using ClassIsland.Core.Extensions.Registry;
+using ClassIslandPlus.About;
 using ClassIslandPlus.ComponentLibrary;
 using ClassIslandPlus.Dependencies;
 using ClassIslandPlus.Marketplace;
@@ -35,10 +36,9 @@ public class Plugin : PluginBase
         services.AddSingleton(sidebar);
         services.AddSettingsPage<SidebarSettingsPage>();
 
-        // 组件库增强：搜索、按插件筛选、文件夹归类。
+        // 组件库增强：搜索、按插件筛选、文件夹归类。管理能力整合在【组件】设置页的「组件库」页签内。
         ComponentLibraryService componentLibrary = new(configFolder);
         services.AddSingleton(componentLibrary);
-        services.AddSettingsPage<ComponentLibrarySettingsPage>();
 
         // 尽早挂钩，保证设置窗口第一次构建导航时就能应用隐藏/折叠设置。
         sidebar.InstallPatch();
@@ -46,16 +46,16 @@ public class Plugin : PluginBase
 
         ComponentLibraryHooks.Install(componentLibrary);
 
-        // 已安装插件文件夹：自定义文件夹、归类，并在【插件】的「已安装」页签里按文件夹筛选。
+        // 已安装插件文件夹：自定义文件夹、归类与筛选都在【插件】界面的「已安装」页签工具条里。
         InstalledPluginFolderService pluginFolders = new(configFolder);
-        services.AddSingleton(pluginFolders);
-        services.AddSettingsPage<InstalledPluginFoldersSettingsPage>();
         InstalledPluginFolderHooks.Install(pluginFolders);
 
         // 插件市场增强：可选启用，把 ccipx 网页市场注册为额外插件源，与官方源合并。
         MarketplaceService marketplace = new(configFolder);
         services.AddSingleton(marketplace);
-        services.AddSettingsPage<MarketplaceSettingsPage>();
+
+        // 唯一的介绍/设置页：功能入口说明 + 插件市场增强设置（其余功能都在对应原生界面里）。
+        services.AddSettingsPage<IslandKitAboutPage>();
 
         // 多下载源测速、下载弹窗：拦截内置插件市场的下载请求，从最快的可用源下载。
         PluginPackageDownloader packageDownloader = new(configFolder);

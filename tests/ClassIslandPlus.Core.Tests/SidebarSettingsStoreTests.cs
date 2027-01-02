@@ -214,8 +214,8 @@ public class SidebarSettingsStoreTests : IDisposable
         store.Load();
 
         Assert.True(store.IsProtected(SidebarPolicy.OwnPageId));
-        Assert.False(store.IsProtected(SidebarPolicy.ComponentLibraryPageId));
-        Assert.False(store.IsProtected(SidebarPolicy.MarketplacePageId));
+        Assert.False(store.IsProtected(SidebarPolicy.AboutPageId));
+        Assert.False(store.IsProtected("some.other.plugin.page"));
     }
 
     [Fact]
@@ -224,10 +224,10 @@ public class SidebarSettingsStoreTests : IDisposable
         SidebarSettingsStore store = NewStore();
         store.Load();
 
-        Assert.True(store.SetState(SidebarPolicy.ComponentLibraryPageId, SidebarPageState.Hidden));
-        Assert.True(store.SetState(SidebarPolicy.MarketplacePageId, SidebarPageState.Collapsed));
-        Assert.Equal(SidebarPageState.Hidden, store.GetState(SidebarPolicy.ComponentLibraryPageId));
-        Assert.Equal(SidebarPageState.Collapsed, store.GetState(SidebarPolicy.MarketplacePageId));
+        Assert.True(store.SetState(SidebarPolicy.AboutPageId, SidebarPageState.Hidden));
+        Assert.True(store.SetState("some.other.plugin.page", SidebarPageState.Collapsed));
+        Assert.Equal(SidebarPageState.Hidden, store.GetState(SidebarPolicy.AboutPageId));
+        Assert.Equal(SidebarPageState.Collapsed, store.GetState("some.other.plugin.page"));
         Assert.False(store.SetState(SidebarPolicy.OwnPageId, SidebarPageState.Hidden));
         Assert.False(store.SetState(SidebarPolicy.OwnPageId, SidebarPageState.Collapsed));
         Assert.Equal(SidebarPageState.Shown, store.GetState(SidebarPolicy.OwnPageId));
@@ -238,29 +238,25 @@ public class SidebarSettingsStoreTests : IDisposable
     {
         File.WriteAllText(
             FilePath,
-            $$"""{"SchemaVersion":2,"HiddenPageIds":["{{SidebarPolicy.OwnPageId}}","{{SidebarPolicy.MarketplacePageId}}"],"CollapsedPageIds":["{{SidebarPolicy.OwnPageId}}"]}""");
+            $$"""{"SchemaVersion":2,"HiddenPageIds":["{{SidebarPolicy.OwnPageId}}","{{SidebarPolicy.AboutPageId}}"],"CollapsedPageIds":["{{SidebarPolicy.OwnPageId}}"]}""");
 
         SidebarSettingsStore store = NewStore();
         store.Load();
 
         Assert.Equal(SidebarPageState.Shown, store.GetState(SidebarPolicy.OwnPageId));
-        Assert.Equal(SidebarPageState.Hidden, store.GetState(SidebarPolicy.MarketplacePageId));
-        Assert.Equal(["classislandplus.marketplace"], store.GetHiddenPageIds());
+        Assert.Equal(SidebarPageState.Hidden, store.GetState(SidebarPolicy.AboutPageId));
+        Assert.Equal(["classislandplus.about"], store.GetHiddenPageIds());
         Assert.Empty(store.GetCollapsedPageIds());
     }
 
     [Fact]
-    public void Grouped_page_ids_are_recognised()
+    public void Only_management_page_is_protected()
     {
-        Assert.True(SidebarPolicy.IsGroupedPage(SidebarPolicy.ComponentLibraryPageId));
-        Assert.True(SidebarPolicy.IsGroupedPage(SidebarPolicy.MarketplacePageId));
-        Assert.True(SidebarPolicy.IsGroupedPage(SidebarPolicy.PluginFoldersPageId));
-        Assert.False(SidebarPolicy.IsGroupedPage(SidebarPolicy.OwnPageId));
-        Assert.False(SidebarPolicy.IsGroupedPage("advanced"));
-        Assert.False(SidebarPolicy.IsGroupedPage(""));
-        Assert.False(SidebarPolicy.IsGroupedPage(null!));
-        Assert.Equal("classislandplus.group", SidebarPolicy.PlusGroupId);
-        Assert.Equal("IslandKit", SidebarPolicy.PlusGroupName);
+        Assert.True(SidebarPolicy.IsProtected(SidebarPolicy.OwnPageId, new HashSet<string>(StringComparer.Ordinal)));
+        Assert.False(SidebarPolicy.IsProtected(SidebarPolicy.AboutPageId, new HashSet<string>(StringComparer.Ordinal)));
+        Assert.Equal("classislandplus.about", SidebarPolicy.AboutPageId);
+        Assert.Equal("classisland.general", SidebarPolicy.GeneralGroupId);
+        Assert.Equal("通用", SidebarPolicy.GeneralGroupName);
     }
 
     [Fact]

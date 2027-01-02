@@ -35,15 +35,6 @@ public sealed class SidebarService
     /// <summary>折叠分组图标（Fluent 图标 chevron_double_down_regular，U+E440）。</summary>
     public const string CollapseGroupIcon = "\ue440";
 
-    /// <summary>【IslandKit】分组的 ID。</summary>
-    public const string PlusGroupId = SidebarPolicy.PlusGroupId;
-
-    /// <summary>【IslandKit】分组的显示名称。</summary>
-    public const string PlusGroupName = SidebarPolicy.PlusGroupName;
-
-    /// <summary>本插件增强页面所属分组的图标（Fluent 图标，U+EA37）。</summary>
-    public const string PlusGroupIcon = "\uea37";
-
     private static ILogger? _logger;
 
     private readonly SidebarSettingsStore _store;
@@ -275,7 +266,6 @@ public sealed class SidebarService
     public bool ApplyToRegistry()
     {
         EnsureCollapseGroupRegistered();
-        EnsurePlusGroupRegistered();
         bool anyChanged = false;
         SettingsPageInfo[] registered = SettingsWindowRegistryService.Registered.ToArray();
         foreach (SettingsPageInfo info in registered)
@@ -596,18 +586,6 @@ public sealed class SidebarService
             {
                 IconExpression = CollapseGroupIcon,
                 Name = CollapseGroupName
-            };
-        }
-    }
-
-    private void EnsurePlusGroupRegistered()
-    {
-        if (!SettingsWindowRegistryService.Groups.ContainsKey(PlusGroupId))
-        {
-            SettingsWindowRegistryService.Groups[PlusGroupId] = new SettingsPageGroupInfo
-            {
-                IconExpression = PlusGroupIcon,
-                Name = PlusGroupName
             };
         }
     }

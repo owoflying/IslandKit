@@ -1,0 +1,95 @@
+<ci:SettingsPageBase
+    x:Class="ClassIslandPlus.About.IslandKitAboutPage"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ci="http://classisland.tech/schemas/xaml/core"
+    xmlns:controls="clr-namespace:FluentAvalonia.UI.Controls;assembly=FluentAvalonia"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    d:DesignHeight="640"
+    d:DesignWidth="900">
+    <ScrollViewer>
+        <StackPanel Margin="8,8,8,16" Spacing="10" MaxWidth="900" HorizontalAlignment="Stretch">
+            <TextBlock Text="IslandKit" FontSize="28" FontWeight="Medium" />
+            <TextBlock TextWrapping="Wrap" Opacity="0.8"
+                       Text="为 ClassIsland 提供功能全面增强的插件。项目以 MIT 协议开源，源码见 https://github.com/owoflying/IslandKit" />
+
+            <controls:InfoBar IsOpen="True" Severity="Informational" Title="功能入口"
+                              Message="除本页的插件市场增强设置外，其余功能都直接整合在 ClassIsland 对应的原生界面中，无需单独设置页面。" />
+
+            <Border CornerRadius="6" BorderThickness="1"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" Padding="12">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="功能一览" FontSize="16" FontWeight="SemiBold" />
+                    <TextBlock TextWrapping="Wrap" Opacity="0.85"
+                               Text="· 侧边栏管理：【应用设置】→【通用】→【侧边栏管理】，可显示/折叠/隐藏各设置页面。" />
+                    <TextBlock TextWrapping="Wrap" Opacity="0.85"
+                               Text="· 组件库增强：编辑模式的「组件库」抽屉与【设置】→【组件】→「组件库」页签，支持搜索、按来源插件筛选、自定义文件夹与归类；文件夹管理也在该页签内。" />
+                    <TextBlock TextWrapping="Wrap" Opacity="0.85"
+                               Text="· 插件市场增强：本页下方的开关与安装方式设置；启用后会把网页插件市场作为额外插件源与官方源合并，并在下载时自动测速选最快的源。" />
+                    <TextBlock TextWrapping="Wrap" Opacity="0.85"
+                               Text="· 依赖选择窗口：在【设置】→【插件】中安装带依赖的插件时自动弹出。" />
+                    <TextBlock TextWrapping="Wrap" Opacity="0.85"
+                               Text="· 已安装插件文件夹：在【设置】→【插件】的「已安装」页签，搜索栏下方的文件夹工具条可新建/重命名/删除文件夹、归类选中插件并按文件夹筛选。" />
+                </StackPanel>
+            </Border>
+
+            <Border CornerRadius="6" BorderThickness="1"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" Padding="12">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="插件市场增强设置" FontSize="16" FontWeight="SemiBold" />
+
+                    <controls:InfoBar IsOpen="True" Severity="Warning" Title="额外插件源与免责声明"
+                                      Message="启用后会把网页插件市场 ccipx.minisvc.com 作为额外插件源与官方源合并显示（官方源保留且优先）。插件以 ClassIsland 的身份运行，可访问本机文件、网络与系统资源；请只安装您信任的插件。IslandKit 及其作者、以及该网页市场项目均不对插件内容、可用性、安全性或由此造成的任何损失负责。" />
+
+                    <controls:SettingsExpander Header="启用网页插件源增强"
+                                               Description="关闭时只使用 ClassIsland 官方插件源；本设置默认关闭。"
+                                               IconSource="{ci:FluentIconSource &#xEA37;}">
+                        <controls:SettingsExpander.Footer>
+                            <ToggleSwitch IsChecked="{Binding IsEnabled, Mode=TwoWay}" />
+                        </controls:SettingsExpander.Footer>
+                    </controls:SettingsExpander>
+
+                    <controls:SettingsExpander Header="安装方式"
+                                               Description="自动：优先使用网站自带的 ClassIsland 安装方式；确认失败原因为 ClassIsland 下载源或自带插件市场问题时，改为从网站下载并自动安装。"
+                                               IconSource="{ci:FluentIconSource &#xE896;}">
+                        <controls:SettingsExpander.Footer>
+                            <ComboBox MinWidth="220" SelectedIndex="{Binding InstallModeIndex, Mode=TwoWay}">
+                                <ComboBoxItem Content="自动（推荐）" />
+                                <ComboBoxItem Content="仅网站自带的 ClassIsland 安装方式" />
+                                <ComboBoxItem Content="网站下载并自动安装" />
+                            </ComboBox>
+                        </controls:SettingsExpander.Footer>
+                    </controls:SettingsExpander>
+
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="{Binding PluginCountText}" Opacity="0.8" />
+                        <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Opacity="0.8" FontSize="12" />
+                        <ProgressBar Value="{Binding Progress}" IsVisible="{Binding IsBusy}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="刷新网页插件源" Click="RefreshButton_OnClick" IsEnabled="{Binding !IsBusy}" />
+                            <Button Content="打开网页插件市场" Click="OpenWebsiteButton_OnClick" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border CornerRadius="6" BorderThickness="1"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}" Padding="12">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="致谢与开源协议" FontSize="16" FontWeight="SemiBold" />
+                    <TextBlock TextWrapping="Wrap" Opacity="0.85"
+                               Text="感谢 MINIOpenSource 的开源项目 ClassIsland Marketplace（GPL-3.0）提供网页插件市场与分块下载服务；感谢 ClassIsland 本体及其插件 SDK、Lib.Harmony、Avalonia、FluentAvalonia 等开源项目。本项目以 MIT 协议开源。" />
+                    <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12"
+                               Text="{Binding AboutUrl, StringFormat=项目关于页：{0}}" />
+                    <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12"
+                               Text="{Binding ProjectUrl, StringFormat=开源项目：{0}}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</ci:SettingsPageBase>
