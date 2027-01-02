@@ -42,6 +42,7 @@ public sealed class InstalledPluginFolderSettingsStore
             return new InstalledPluginFolderSettings
             {
                 SchemaVersion = _settings.SchemaVersion,
+                Enabled = _settings.Enabled,
                 Folders = [.. _settings.Folders],
                 Assignments = new Dictionary<string, string>(_settings.Assignments, StringComparer.Ordinal)
             };
@@ -51,6 +52,36 @@ public sealed class InstalledPluginFolderSettingsStore
     public IReadOnlyList<InstalledPluginFolder> Folders => Snapshot().Folders;
 
     public IReadOnlyDictionary<string, string> Assignments => Snapshot().Assignments;
+
+    /// <summary>是否启用已安装插件文件夹增强。默认开启。</summary>
+    public bool Enabled
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _settings.Enabled;
+            }
+        }
+        set
+        {
+            bool changed;
+            lock (_gate)
+            {
+                changed = _settings.Enabled != value;
+                _settings.Enabled = value;
+                if (changed)
+                {
+                    SaveCore();
+                }
+            }
+
+            if (changed)
+            {
+                Changed?.Invoke(this, EventArgs.Empty);
+            }
+        }
+    }
 
     public string GetFolderId(string pluginId)
     {

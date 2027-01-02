@@ -5,6 +5,7 @@ using ClassIsland.Core.Enums.SettingsWindow;
 using ClassIslandPlus.ComponentLibrary;
 using ClassIslandPlus.Core.Sidebar;
 using ClassIslandPlus.Marketplace;
+using ClassIslandPlus.PluginFolders;
 
 namespace ClassIslandPlus.About;
 
@@ -17,10 +18,13 @@ namespace ClassIslandPlus.About;
     SettingsPageCategory.External)]
 public partial class IslandKitAboutPage : SettingsPageBase
 {
-    public IslandKitAboutPage(MarketplaceService service, ComponentLibraryService componentLibrary)
+    public IslandKitAboutPage(
+        MarketplaceService service,
+        ComponentLibraryService componentLibrary,
+        InstalledPluginFolderService pluginFolders)
     {
         InitializeComponent();
-        DataContext = new IslandKitSettingsViewModel(service, componentLibrary);
+        DataContext = new IslandKitSettingsViewModel(service, componentLibrary, pluginFolders);
     }
 
     private MarketplaceSettingsViewModel? ViewModel =>

@@ -55,6 +55,22 @@
             <Border CornerRadius="6" BorderThickness="1"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                     Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" Padding="12">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="已安装插件文件夹" FontSize="16" FontWeight="SemiBold" />
+                    <controls:SettingsExpander Header="启用已安装插件文件夹"
+                                               Description="按文件夹归类已安装插件，在【插件】的「已安装」页签里直接管理。默认开启。"
+                                               IconSource="{ci:FluentIconSource &#xE8B7;}">
+                        <controls:SettingsExpander.Footer>
+                            <ToggleSwitch IsChecked="{Binding PluginFoldersEnabled, Mode=TwoWay}" />
+                        </controls:SettingsExpander.Footer>
+                    </controls:SettingsExpander>
+                    <TextBlock Text="{Binding PluginFoldersStatusText}" TextWrapping="Wrap" Opacity="0.75" FontSize="12" />
+                </StackPanel>
+            </Border>
+
+            <Border CornerRadius="6" BorderThickness="1"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" Padding="12">
                 <StackPanel Spacing="10">
                     <TextBlock Text="插件市场增强设置" FontSize="16" FontWeight="SemiBold" />
 

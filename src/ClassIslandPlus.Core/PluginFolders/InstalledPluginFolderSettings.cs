@@ -8,6 +8,9 @@ public sealed class InstalledPluginFolderSettings
     /// <summary>当前配置结构版本。</summary>
     public int SchemaVersion { get; set; } = 1;
 
+    /// <summary>是否启用已安装插件文件夹增强。默认开启。</summary>
+    public bool Enabled { get; set; } = true;
+
     /// <summary>用户创建的文件夹（按显示顺序）。</summary>
     public List<InstalledPluginFolder> Folders { get; set; } = [];
 

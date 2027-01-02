@@ -44,8 +44,15 @@ public static class DragInsertIndicatorHooks
 
         try
         {
-            int patched = PatchHandler(EditModeHandlerTypeName, "dragindicator.editmode")
-                          + PatchHandler(SettingsHandlerTypeName, "dragindicator.settings");
+            // 先 patch 定位方法（最关键），失败不影响后续清理补丁。
+            int patched = 0;
+            foreach (string typeName in new[] { EditModeHandlerTypeName, SettingsHandlerTypeName })
+            {
+                patched += PatchGetTargetIndex(typeName,
+                    "dragindicator." + (typeName == EditModeHandlerTypeName ? "editmode" : "settings"));
+                PatchCleanupMethods(typeName,
+                    "dragindicator.cleanup." + (typeName == EditModeHandlerTypeName ? "editmode" : "settings"));
+            }
             if (patched == 0)
             {
                 Log("找不到组件栏的插入位置计算方法，已跳过添加指示器。");
@@ -81,7 +88,7 @@ public static class DragInsertIndicatorHooks
         _timer.Start();
     }
 
-    private static int PatchHandler(string typeName, string harmonyId)
+    private static int PatchGetTargetIndex(string typeName, string harmonyId)
     {
         try
         {
@@ -95,24 +102,43 @@ public static class DragInsertIndicatorHooks
             new Harmony("classislandplus.components." + harmonyId).Patch(
                 getIndex,
                 postfix: new HarmonyMethod(typeof(DragInsertIndicatorHooks), nameof(GetTargetIndexPostfix)));
-
-            foreach (string name in new[] { "Execute", "Drop", "Leave" })
-            {
-                MethodInfo? m = AccessTools.Method(handlerType, name);
-                if (m != null)
-                {
-                    new Harmony("classislandplus.components." + harmonyId + "." + name.ToLowerInvariant()).Patch(
-                        m,
-                        postfix: new HarmonyMethod(typeof(DragInsertIndicatorHooks), nameof(ClearPostfix)));
-                }
-            }
-
             return 1;
         }
         catch (Exception ex)
         {
-            Log($"接入 {typeName} 失败：{ex.Message}");
+            Log($"接入 {typeName} 定位方法失败：{ex.Message}");
             return 0;
+        }
+    }
+
+    private static void PatchCleanupMethods(string typeName, string harmonyId)
+    {
+        Type? handlerType = AccessTools.TypeByName(typeName);
+        if (handlerType == null)
+        {
+            return;
+        }
+
+        foreach (string name in new[] { "Execute", "Drop", "Leave" })
+        {
+            try
+            {
+                // AccessTools.DeclaredMethod 只取本类实现，避免 Harmony 拒绝 patch 基类虚方法声明。
+                MethodInfo? m = AccessTools.DeclaredMethod(handlerType, name)
+                                ?? AccessTools.Method(handlerType, name);
+                if (m == null || m.DeclaringType != handlerType)
+                {
+                    continue;
+                }
+
+                new Harmony("classislandplus.components." + harmonyId + "." + name.ToLowerInvariant()).Patch(
+                    m,
+                    postfix: new HarmonyMethod(typeof(DragInsertIndicatorHooks), nameof(ClearPostfix)));
+            }
+            catch (Exception ex)
+            {
+                Log($"接入 {typeName}.{name} 清理补丁失败：{ex.Message}");
+            }
         }
     }
 
@@ -124,6 +150,7 @@ public static class DragInsertIndicatorHooks
     {
         try
         {
+            LogDebug("GetTargetIndex 被调用");
             ComponentLibraryService? service = IAppHost.TryGetService<ComponentLibraryService>();
             if (service == null || !service.Store.Enabled ||
                 __args.Length < 3 || __args[0] is not ListBox listBox ||
@@ -279,7 +306,11 @@ public static class DragInsertIndicatorHooks
         }
     }
 
-    private static void ClearPostfix() => Hide();
+    private static void ClearPostfix()
+    {
+        LogDebug("ClearPostfix");
+        Hide();
+    }
 
     private static void Hide()
     {
@@ -287,8 +318,29 @@ public static class DragInsertIndicatorHooks
         _lastListBox = null;
     }
 
+    private static void LogDebug(string message)
+    {
+        try
+        {
+            string path = Path.Combine(
+                ClassIsland.Core.CommonDirectories.AppConfigPath, "Plugins", "classislandplus", "DragIndicator.log");
+            string? folder = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(folder))
+            {
+                Directory.CreateDirectory(folder);
+            }
+
+            File.AppendAllText(path, $"{DateTime.Now:HH:mm:ss.fff} {message}{Environment.NewLine}");
+        }
+        catch
+        {
+            // 日志失败不影响功能。
+        }
+    }
+
     private static void Log(string message)
     {
         Console.WriteLine(LogPrefix + message);
+        LogDebug(message);
     }
 }

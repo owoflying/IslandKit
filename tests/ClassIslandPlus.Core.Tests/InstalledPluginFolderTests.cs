@@ -114,7 +114,24 @@ public class InstalledPluginFolderSettingsStoreTests : IDisposable
 
         Assert.Empty(store.Folders);
         Assert.Empty(store.Assignments);
+        Assert.True(store.Enabled);
         Assert.Null(store.LastError);
+    }
+
+    [Fact]
+    public void Enabled_switch_persists()
+    {
+        string path = Path.Combine(_dir, "settings.json");
+        InstalledPluginFolderSettingsStore store = new(path);
+        store.Enabled = false;
+        Assert.False(store.Enabled);
+        Assert.False(new InstalledPluginFolderSettingsStore(path).Enabled);
+
+        // 构造函数已 Load，直接验证；再打开一个新实例确认。
+        InstalledPluginFolderSettingsStore reloaded = new(path);
+        reloaded.Load();
+        reloaded.Enabled = true;
+        Assert.True(new InstalledPluginFolderSettingsStore(path).Enabled);
     }
 
     [Fact]

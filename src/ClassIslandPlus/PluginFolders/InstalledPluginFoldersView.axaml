@@ -1,0 +1,180 @@
+<UserControl
+    x:Class="ClassIslandPlus.PluginFolders.InstalledPluginFoldersView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ci="http://classisland.tech/schemas/xaml/core"
+    xmlns:pf="clr-namespace:ClassIslandPlus.PluginFolders"
+    x:Name="Root">
+    <UserControl.Styles>
+        <Style Selector="Border.icon-tile">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="4" />
+            <Setter Property="Margin" Value="2" />
+            <Setter Property="Width" Value="190" />
+            <Setter Property="Height" Value="56" />
+        </Style>
+        <Style Selector="Border.icon-tile:pointerover">
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+        </Style>
+        <Style Selector="Button.tile-tool">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Opacity" Value="0.75" />
+        </Style>
+        <Style Selector="Button.tile-tool:pointerover">
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+        </Style>
+        <Style Selector="Button.flat-tool">
+            <Setter Property="Padding" Value="6,4" />
+            <Setter Property="MinWidth" Value="30" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="TextBlock.glyph">
+            <Setter Property="FontFamily" Value="{x:Static ci:AppBase.FluentIconsFontFamily}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,*,Auto">
+        <!-- 顶部：小按钮弹窗操作 -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="6" Margin="0,0,0,6">
+            <Button Classes="flat-tool" Click="SearchButton_OnClick" ToolTip.Tip="搜索插件">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Classes="glyph" FontSize="14" Text="&#xE721;" />
+                    <TextBlock Text="搜索" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+            <Button Classes="flat-tool" Click="NewFolderButton_OnClick" ToolTip.Tip="新建文件夹">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Classes="glyph" FontSize="14" Text="&#xE8F4;" />
+                    <TextBlock Text="新建文件夹" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+            <TextBlock Text="{Binding StatusMessage}"
+                       VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis"
+                       MaxWidth="300"
+                       FontSize="12"
+                       Opacity="0.75" />
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" Padding="0,2,0,2">
+            <Panel>
+                <!-- 文件夹：单个桌面图标方块 -->
+                <ItemsControl x:Name="FoldersList" ItemsSource="{Binding Folders}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Classes="icon-tile"
+                                    PointerPressed="FolderTile_OnPointerPressed"
+                                    ToolTip.Tip="点击打开文件夹；右键可重命名或删除">
+                                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="4">
+                                    <Viewbox Grid.Column="0" Width="32" Height="32">
+                                        <Canvas Width="48" Height="48">
+                                            <Path Fill="#E8A33D"
+                                                  Data="M4,10 h15 l4,5 h21 a3,3 0 0 1 3,3 v24 a3,3 0 0 1 -3,3 h-40 a3,3 0 0 1 -3,-3 v-29 a3,3 0 0 1 3,-3 z" />
+                                            <Path Fill="#FFC260"
+                                                  Data="M4,18 a3,3 0 0 1 3,-3 h34 a3,3 0 0 1 3,3 v6 h-40 z" />
+                                            <Path Fill="#FFD27A"
+                                                  Data="M2,24 a3,3 0 0 1 3,-3 h38 a3,3 0 0 1 3,3 v18 a3,3 0 0 1 -3,3 h-38 a3,3 0 0 1 -3,-3 z" />
+                                        </Canvas>
+                                    </Viewbox>
+                                    <Grid Grid.Column="1" RowDefinitions="Auto,*" VerticalAlignment="Center">
+                                        <TextBlock Grid.Row="0" Text="{Binding Name}"
+                                                   FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Row="1" Text="{Binding CountText}"
+                                                   Opacity="0.65" FontSize="11" TextTrimming="CharacterEllipsis" />
+                                    </Grid>
+                                    <!-- 直接在文件夹上重命名/删除，无需先选择 -->
+                                    <Button Grid.Column="2" Classes="tile-tool"
+                                            IsVisible="{Binding IsCustom}"
+                                            Click="RenameFolderButton_OnClick"
+                                            ToolTip.Tip="重命名文件夹">
+                                        <TextBlock Classes="glyph" FontSize="13" Text="&#xE8AC;" />
+                                    </Button>
+                                    <Button Grid.Column="3" Classes="tile-tool"
+                                            IsVisible="{Binding IsCustom}"
+                                            Click="DeleteFolderButton_OnClick"
+                                            ToolTip.Tip="删除文件夹">
+                                        <TextBlock Classes="glyph" FontSize="13" Text="&#xE74D;" />
+                                    </Button>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding EmptyText}"
+                           IsVisible="{Binding IsEmpty}"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Opacity="0.7"
+                           TextWrapping="Wrap"
+                           Margin="16" />
+            </Panel>
+        </ScrollViewer>
+
+        <!-- 打开文件夹后的插件格子 -->
+        <Border x:Name="FolderContentHost"
+                Grid.Row="1"
+                IsVisible="False"
+                Background="{DynamicResource ApplicationPageBackgroundThemeBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="8">
+            <Grid RowDefinitions="Auto,*">
+                <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Margin="0,0,0,6">
+                    <Button Content="← 返回" Click="CloseFolderButton_OnClick" />
+                    <TextBlock x:Name="FolderTitle" Grid.Column="1"
+                               VerticalAlignment="Center" FontWeight="SemiBold" />
+                    <TextBlock x:Name="FolderHint" Grid.Column="2"
+                               VerticalAlignment="Center" FontSize="12" Opacity="0.7"
+                               Text="右键插件可归类到文件夹" />
+                </Grid>
+                <ScrollViewer Grid.Row="1">
+                    <ItemsControl x:Name="PluginItemsControl">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Classes="icon-tile"
+                                        ContextRequested="PluginTile_OnContextRequested"
+                                        ToolTip.Tip="{Binding Id}">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                                        <TextBlock Grid.Column="0" Classes="glyph" FontSize="24"
+                                                   Text="&#xEA37;"
+                                                   Foreground="{DynamicResource AccentFillColorDefaultBrush}" />
+                                        <Grid Grid.Column="1" RowDefinitions="Auto,*" VerticalAlignment="Center">
+                                            <TextBlock Grid.Row="0" Text="{Binding Name}"
+                                                       FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Row="1" Text="{Binding FolderName}"
+                                                       Opacity="0.7" FontSize="11" TextTrimming="CharacterEllipsis" />
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+
+        <TextBlock Grid.Row="2" Text="{Binding HintText}" Opacity="0.6" FontSize="12"
+                   TextWrapping="Wrap" Margin="2,4,2,0" />
+    </Grid>
+</UserControl>
