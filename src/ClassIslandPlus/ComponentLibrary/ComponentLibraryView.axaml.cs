@@ -53,26 +53,33 @@ public partial class ComponentLibraryView : UserControl
             {
                 Title = "搜索组件",
                 Content = box,
-                PrimaryButtonText = "清除搜索",
-                CloseButtonText = "关闭",
-                DefaultButton = ContentDialogButton.Close
+                PrimaryButtonText = "搜索",
+                SecondaryButtonText = "清除搜索",
+                CloseButtonText = "取消",
+                DefaultButton = ContentDialogButton.Primary
             };
             box.KeyDown += (_, args) =>
             {
-                if (ViewModel != null)
+                if (args.Key == Key.Enter && ViewModel != null)
                 {
                     ViewModel.SearchText = box.Text ?? "";
-                }
-
-                if (args.Key == Key.Enter)
-                {
                     dialog.Hide();
                 }
             };
             ContentDialogResult result = await dialog.ShowAsync();
-            if (ViewModel != null)
+            if (ViewModel == null)
             {
-                ViewModel.SearchText = result == ContentDialogResult.Primary ? "" : box.Text ?? "";
+                return;
+            }
+
+            switch (result)
+            {
+                case ContentDialogResult.Primary:
+                    ViewModel.SearchText = box.Text ?? "";
+                    break;
+                case ContentDialogResult.Secondary:
+                    ViewModel.SearchText = "";
+                    break;
             }
         }
         catch (Exception ex)
@@ -121,22 +128,35 @@ public partial class ComponentLibraryView : UserControl
         }
     }
 
-    /// <summary>点击文件夹图标：打开该文件夹，显示其中的组件图标。</summary>
+    private bool _suppressFolderOpen;
+
+    /// <summary>点击文件夹图标：左键打开该文件夹，显示其中的组件图标。</summary>
     private void FolderTile_OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (sender is Control { DataContext: ComponentLibraryGroupViewModel group })
+        if (sender is not Control { DataContext: ComponentLibraryGroupViewModel group })
         {
-            OpenFolder(group);
-            e.Handled = true;
+            return;
         }
+
+        // 右键交给 ContextRequested 处理，只弹菜单不打开文件夹。
+        if (e.GetCurrentPoint(sender as Control).Properties.IsRightButtonPressed || _suppressFolderOpen)
+        {
+            return;
+        }
+
+        OpenFolder(group);
+        e.Handled = true;
     }
 
     private void FolderTile_OnContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         if (sender is Control { DataContext: ComponentLibraryGroupViewModel group } control)
         {
+            _suppressFolderOpen = true;
             ShowFolderMenu(group, control);
+            FolderContentHost.IsVisible = false;
             e.Handled = true;
+            _suppressFolderOpen = false;
         }
     }
 
